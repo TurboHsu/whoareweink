@@ -11,7 +11,7 @@ static const char *TAG = "settings";
 #define NVS_NS "moink"
 
 static const moink_settings_t DEFAULTS = {
-    .panel    = EPD_PANEL_A0,
+    .panel    = EPD_PANEL_A1,
     .hflip    = 0,
     .a1_mode  = EPD_A1_MODE_DEFAULT,
     .wifi_pwr = SETT_WIFI_PWR_HIGH,

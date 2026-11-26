@@ -54,8 +54,8 @@ const epd_profile_t EPD_PROFILES[EPD_PANEL_COUNT] = {
 static const epd_profile_t A1_NATIVE_PROF =
     { EPD_A1N_W, EPD_A1N_H, EPD_A1N_W / 4 * EPD_A1N_H, 0, 1 };
 
-static const epd_profile_t *s_prof = &EPD_PROFILES[EPD_PANEL_A0];
-static epd_panel_t s_panel = EPD_PANEL_A0;
+static const epd_profile_t *s_prof = &EPD_PROFILES[EPD_PANEL_A1];
+static epd_panel_t s_panel = EPD_PANEL_A1;
 static int8_t s_lower_y_base = -1;
 static bool s_hflip = false;
 static uint8_t s_a1_mode = EPD_A1_MODE_DEFAULT;   /* A1 驱动模式 1..2，见 epd_drv.h */
@@ -313,21 +313,6 @@ static void row_mirror(uint8_t *dst, const uint8_t *src, int row_bytes, bool fli
 }
 
 /*
- * A1 批次的行内变换（只给 2 NATIVE800 对照档用）：FB-013 真机对照确认，
- * 勾「左右镜像」走整行镜像才正向 —— 即 A1 源线顺序与 A0 **同向**，
- * 行内需要整行镜像（FB-010 的"不作变换才正向"结论已被真机推翻）。
- * 1 SEQ552 默认档不走这里：它在自己的写入函数里固定整行镜像。
- */
-static void row_a1(uint8_t *dst, const uint8_t *src, int row_bytes)
-{
-    if (s_hflip) {
-        row_mirror(dst, src, row_bytes, false);
-        return;
-    }
-    memcpy(dst, src, row_bytes);
-}
-
-/*
  * A1 顺序直写 · 原生 800x600（a1_mode 2 = 对照档）：一个整窗，逐行自上而下
  * 1:1 直写，栅极号 = 行号。帧行自下而上存储（180° 契约），故面板第 j 行取
  * 缓冲第 fh-1-j 行。本屏可见区恒 768x552（FB-013 真机定案），此档多出的
@@ -349,7 +334,12 @@ static int epd_write_frame_a1_seq(const uint8_t *buf, int fw, int fh)
     gpio_set_level(EPD_PIN_CS, 0);
     esp_err_t err = ESP_OK;
     for (int j = 0; j < fh && err == ESP_OK; j++) {
-        row_a1(row, buf + (size_t)(fh - 1 - j) * RB, RB);
+        /* 默认旋转 180°：正向取第 j 行并取反水平镜像 */
+        if (s_hflip) {
+            memcpy(row, buf + (size_t)j * RB, RB);
+        } else {
+            row_mirror(row, buf + (size_t)j * RB, RB, false);
+        }
         err = spi_tx(row, RB);
     }
     gpio_set_level(EPD_PIN_CS, 1);
@@ -386,8 +376,8 @@ static int epd_write_frame_a1_seq552(const uint8_t *buf)
     gpio_set_level(EPD_PIN_CS, 0);
     esp_err_t err = ESP_OK;
     for (int j = 0; j < H && err == ESP_OK; j++) {
-        /* 缓冲自下而上存储（180° 契约）：面板第 j 行取缓冲第 H-1-j 行。 */
-        row_mirror(row, buf + (size_t)(H - 1 - j) * RB, RB, false);
+        /* 默认旋转 180°：缓冲本身已按 180° 打包，正向直发第 j 行即在屏上呈 180° 旋转 */
+        memcpy(row, buf + (size_t)j * RB, RB);
         err = spi_tx(row, RB);
     }
     gpio_set_level(EPD_PIN_CS, 1);

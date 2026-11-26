@@ -898,7 +898,7 @@ details summary{ cursor:pointer; font-weight:600; font-size:14px; color:var(--in
       <summary>屏幕设置</summary>
     <div class="row">
       <label for="panelSel">屏幕</label>
-      <select id="panelSel"><option value="0">A0</option><option value="1">A1</option></select>
+      <select id="panelSel"><option value="0">A0</option><option value="1" selected>A1</option></select>
     </div>
     <div class="row" id="a1Row" style="display:none">
       <label for="a1Sel">A1 驱动</label>
@@ -1355,7 +1355,7 @@ function devUpload(path, body, onProgress){
 /* ==================================================================
    【FROZEN】图像算法（eink-warm 已验证基线，锁定不改）
    ================================================================== */
-var PANEL = { id: 0, name: "A0", w: 768, h: 552 };
+var PANEL = { id: 1, name: "A1", w: 768, h: 552 };
 /* R1.1.2（FB-013）：设备帧几何由「屏幕 + A1 驱动模式」共同决定——
    A0 / A1(默认 768×552 顺序) = 768×552；A1(原生 800×600 对照档) = 800×600。
    编辑空间恒为设备帧顺时针转 90°（EW x EH = h x w），见 applyPanelGeom()。 */
