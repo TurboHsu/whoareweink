@@ -1,0 +1,19 @@
+{
+  "name": "WhoareweInk",
+  "short_name": "WhoareweInk",
+  "description": "WebBluetooth 4-Color E-Ink Photo & Todo Controller by TurboHsu",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#f6f2eb",
+  "theme_color": "#f6f2eb",
+  "icons": [
+    {
+      "src": "./icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

@@ -5,8 +5,11 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#f6f2eb" id="metaTheme">
 <meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="WhoareweInk">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="moink-page-version" content="R1.6.0">
+<link rel="manifest" href="./manifest.webmanifest">
+<link rel="apple-touch-icon" href="./icon.svg">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🙋</text></svg>">
 <title>WhoareweInk</title>
 <script>
@@ -526,6 +529,7 @@ details summary{ cursor:pointer; font-weight:600; font-size:14px; color:var(--in
     </button>
   </div>
   <div id="hdrR">
+    <button type="button" id="pwaInstallBtn" class="mini" style="display:none;padding:6px 10px;font-size:12px" title="安装为桌面/手机应用">安装</button>
     <button type="button" id="conn" title="打开蓝牙设备管理">连接蓝牙</button>
     <button type="button" class="iconbtn" id="langBtn" aria-label="Switch Language" title="切换中/英文" style="font-size:12px;font-weight:700">EN</button>
     <button type="button" class="iconbtn" id="themeBtn" aria-label="切换浅色/深色主题" title="切换主题（默认跟随系统）">🌓</button>
@@ -2361,10 +2365,123 @@ function pptToLocal(L, px, py){
   var c = Math.cos(rad), s = Math.sin(rad);
   return { x: dx * c - dy * s, y: dx * s + dy * c };
 }
+/* ---------- PPT 画布与图片 localStorage 持久化 ---------- */
+var PPT_LS_KEY = "whoareweink_canvas_v1";
+var _pptSaveTmr = null;
+function imgToCompactDataUrl(im, quality){
+  var maxDim = 960;
+  var w = im.naturalWidth || im.width || 1, h = im.naturalHeight || im.height || 1;
+  var sc = Math.min(1, maxDim / Math.max(w, h));
+  var cw = Math.max(1, Math.round(w * sc)), ch = Math.max(1, Math.round(h * sc));
+  var cv = document.createElement("canvas");
+  cv.width = cw; cv.height = ch;
+  var ctx = cv.getContext("2d");
+  ctx.drawImage(im, 0, 0, cw, ch);
+  try {
+    /* 若原图可能含透明通道（PNG/WebP），保留 PNG 或按质量压缩 JPEG */
+    return cv.toDataURL("image/jpeg", quality || 0.86);
+  } catch(e){ return ""; }
+}
+function pptSaveStateNow(){
+  try {
+    if (!pptLayers.length){
+      localStorage.removeItem(PPT_LS_KEY);
+      return;
+    }
+    var payload = {
+      v: 1,
+      bg: pptBg,
+      selId: pptSelId,
+      layers: pptLayers.map(function(L){
+        if (!L.dataUrl) L.dataUrl = imgToCompactDataUrl(L.img, 0.86);
+        return {
+          id: L.id, name: L.name, x: L.x, y: L.y, w: L.w, h: L.h,
+          baseW: L.baseW, baseH: L.baseH, rot: L.rot || 0, dataUrl: L.dataUrl
+        };
+      })
+    };
+    localStorage.setItem(PPT_LS_KEY, JSON.stringify(payload));
+  } catch(e){
+    /* 超过 localStorage 配额时自动降质量重试一次 */
+    try {
+      var payload2 = {
+        v: 1, bg: pptBg, selId: pptSelId,
+        layers: pptLayers.map(function(L){
+          L.dataUrl = imgToCompactDataUrl(L.img, 0.65);
+          return {
+            id: L.id, name: L.name, x: L.x, y: L.y, w: L.w, h: L.h,
+            baseW: L.baseW, baseH: L.baseH, rot: L.rot || 0, dataUrl: L.dataUrl
+          };
+        })
+      };
+      localStorage.setItem(PPT_LS_KEY, JSON.stringify(payload2));
+    } catch(e2){}
+  }
+}
+function pptSaveState(){
+  clearTimeout(_pptSaveTmr);
+  _pptSaveTmr = setTimeout(pptSaveStateNow, 300);
+}
+function pptRestoreState(){
+  var raw = null;
+  try { raw = localStorage.getItem(PPT_LS_KEY); } catch(e){}
+  if (!raw) return;
+  var data = null;
+  try { data = JSON.parse(raw); } catch(e){ return; }
+  if (!data || !Array.isArray(data.layers) || !data.layers.length) return;
+  if (data.bg){
+    pptBg = data.bg;
+    document.querySelectorAll(".bgSwatch").forEach(function(b){
+      b.classList.toggle("on", b.getAttribute("data-bg") === pptBg);
+    });
+  }
+  var total = data.layers.length, loaded = 0;
+  var restored = new Array(total);
+  data.layers.forEach(function(item, idx){
+    if (!item || !item.dataUrl){ loaded++; return; }
+    var im = new Image();
+    im.onload = function(){
+      restored[idx] = {
+        id: item.id || (pptNextId++),
+        img: im, url: "", dataUrl: item.dataUrl, name: item.name || "image",
+        x: +item.x || EW / 2, y: +item.y || EH / 2,
+        w: +item.w || 200, h: +item.h || 200,
+        baseW: +item.baseW || (+item.w || 200),
+        baseH: +item.baseH || (+item.h || 200),
+        rot: +item.rot || 0
+      };
+      if (restored[idx].id >= pptNextId) pptNextId = restored[idx].id + 1;
+      if (++loaded === total) finishRestore();
+    };
+    im.onerror = function(){ if (++loaded === total) finishRestore(); };
+    im.src = item.dataUrl;
+  });
+  function finishRestore(){
+    pptLayers = restored.filter(Boolean);
+    if (!pptLayers.length) return;
+    pptSelId = data.selId || pptLayers[pptLayers.length - 1].id;
+    if (!pptLayers.some(function(x){ return x.id === pptSelId; })) pptSelId = pptLayers[pptLayers.length - 1].id;
+    img = pptLayers[0].img;
+    $("filerow").style.display = "flex";
+    dropEl.classList.add("has");
+    $("thumb").src = pptLayers[pptLayers.length - 1].dataUrl;
+    $("fname").textContent = (window.IS_EN ? (pptLayers.length + " image(s) restored") : ("已恢复上次画布（" + pptLayers.length + " 张图）"));
+    dropEl.querySelector("b").textContent = window.IS_EN ? "Tap to add more images" : "继续点击 / 拖入 / 粘贴添加更多图片";
+    syncCropCard();
+    pptRenderLayersBar();
+    syncRotUI();
+    pptDrawStage();
+    refreshTextUI();
+    schedulePreview(false);
+    syncPrevHint();
+  }
+}
+
 function pptCommit(fast){
   pptDrawStage();
   cropInvalid();
   schedulePreview(!!fast);
+  if (!fast) pptSaveState();
 }
 
 (function bindPptStage(){
@@ -2538,6 +2655,7 @@ $("pptClearAll").addEventListener("click", function(){
   dropEl.classList.remove("has");
   goEl.disabled = true; previewOK = false;
   syncCropCard(); syncPrevHint(); pptRenderLayersBar(); pptDrawStage();
+  pptSaveStateNow();
 });
 $("pptScale").addEventListener("input", function(){
   var L = pptSelected(); if (!L) return;
@@ -2633,6 +2751,7 @@ function adoptImg(im2, url, f){
   goEl.disabled = true;
   schedulePreview(false);
   syncPrevHint();
+  pptSaveState();
   if (pptLayers.length === 1) scrollToCrop();
 }
 function loadFile(f){
@@ -4993,6 +5112,7 @@ function applyI18n(){
   }
 
   /* Header & Tabs */
+  st("#pwaInstallBtn", "安装应用", "Install");
   st("#hdrBrand .sub", "WebBluetooth 四色墨水屏", "WebBluetooth 4-Color E-Ink");
   st("#backBtn b", "设备设置", "Settings");
   if (!MoInkBLE.connected) st("#conn", "连接蓝牙", "Connect BLE");
@@ -5276,10 +5396,36 @@ $("langBtn").addEventListener("click", function(){
 
 applyI18n();
 refreshDefMarks();
+pptRestoreState();
 showPane(cfg.contentTab || "polaroid", true);
 carRefresh();
 calRefresh();
 todoRefresh();
+
+/* ---------- PWA Service Worker 注册 & 一键安装引导 ---------- */
+if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost" || location.hostname === "127.0.0.1")){
+  navigator.serviceWorker.register("./sw.js").catch(function(){});
+}
+var _deferredInstall = null;
+window.addEventListener("beforeinstallprompt", function(e){
+  e.preventDefault();
+  _deferredInstall = e;
+  var ib = $("pwaInstallBtn");
+  if (ib) ib.style.display = "";
+});
+window.addEventListener("appinstalled", function(){
+  _deferredInstall = null;
+  var ib = $("pwaInstallBtn");
+  if (ib) ib.style.display = "none";
+  showToast(L("已安装 WhoareweInk 应用 ✓", "WhoareweInk installed ✓"), "ok");
+});
+if ($("pwaInstallBtn")){
+  $("pwaInstallBtn").addEventListener("click", function(){
+    if (!_deferredInstall) return;
+    _deferredInstall.prompt();
+    _deferredInstall.userChoice.then(function(){ _deferredInstall = null; $("pwaInstallBtn").style.display = "none"; });
+  });
+}
 
 /* 若开启自动重连且浏览器支持 getDevices()，静默尝试重连上次设备 */
 if (autoCb.checked && navigator.bluetooth && navigator.bluetooth.getDevices){
