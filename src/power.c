@@ -4,17 +4,23 @@
 
 #include "calendar.h"
 #include "carousel.h"
-#include "netif_ap.h"
+#include "ble_svc.h"
 #include "ota_web.h"
 #include "driver/gpio.h"
+#include "soc/soc_caps.h"
+#if SOC_PM_SUPPORT_EXT0_WAKEUP
+#include "driver/rtc_io.h"
+#endif
 #include "esp_adc/adc_oneshot.h"
 #include "esp_attr.h"
+#include "esp_idf_version.h"
+#include "esp_pm.h"
 #include "esp_sleep.h"
 #include "esp_timer.h"
-#include "esp_wifi.h"
 #include "esp_log.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
+#include <stdio.h>
 
 static const char *TAG = "power";
 
@@ -33,31 +39,37 @@ static const char *TAG = "power";
 static adc_oneshot_unit_handle_t s_adc;
 static TickType_t s_last_activity;
 static bool s_auto_wake = false;
+static esp_pm_lock_handle_t s_pm_lock = NULL;
+static bool s_smart_sleeping = false;
+static int64_t s_sleep_enter_us = 0;
 
 /* 跨深睡计时三件套（RTC 慢时钟域，深睡保留、掉电由 IDF 清零）。见 power.h 说明。 */
 RTC_DATA_ATTR static uint32_t s_mono_s;       /* 已入账的单调秒数 */
 RTC_DATA_ATTR static uint32_t s_armed_s;      /* 上次入睡武装的定时秒数 */
 RTC_DATA_ATTR static uint32_t s_hotspot_at_s; /* 上次「开热点等人」的时刻 */
 
+static uint32_t get_wakeup_causes_bitmap(void)
+{
+#if ESP_IDF_VERSION >= ESP_IDF_VERSION_VAL(5, 5, 0)
+    return esp_sleep_get_wakeup_causes();
+#else
+    return (1u << (uint32_t)esp_sleep_get_wakeup_cause());
+#endif
+}
+
 void power_init(void)
 {
     /* 定时唤醒 = 睡掉了 s_armed_s，把它折进累加器；其他唤醒源（按键 / 上电）不补。
        必须在任何节奏查询之前完成，所以放在 power_init 开头。 */
-    if (esp_sleep_get_wakeup_causes() & (1u << ESP_SLEEP_WAKEUP_TIMER)) {
+    if (get_wakeup_causes_bitmap() & (1u << ESP_SLEEP_WAKEUP_TIMER)) {
         s_mono_s += s_armed_s;
         s_armed_s = 0;
     }
 
-    gpio_config_t btn = {
-        .pin_bit_mask = 1ULL << EPD_PIN_WAKE_BTN,
-        .mode = GPIO_MODE_INPUT,
-        .pull_up_en = GPIO_PULLUP_ENABLE,
-        .pull_down_en = GPIO_PULLDOWN_DISABLE,
-        .intr_type = GPIO_INTR_DISABLE,
-    };
-    ESP_ERROR_CHECK(gpio_config(&btn));
+    /* 唤醒按键已禁用（不安装外置唤醒键，不做 GPIO/EXT0 配置） */
 
-    /* GPIO0 = ADC1_CH0（ADC2 与 WiFi 共用，不可用）。 */
+    /* 电池 ADC 使用 ADC1（ADC2 与 WiFi 共用，不可用）。
+       ESP32-S3: GPIO2 = ADC1_CH1；ESP32-C3: GPIO0 = ADC1_CH0。 */
     adc_oneshot_unit_init_cfg_t u = {
         .unit_id = ADC_UNIT_1,
         .ulp_mode = ADC_ULP_MODE_DISABLE,
@@ -67,9 +79,61 @@ void power_init(void)
         .atten = ADC_ATTEN_DB_12,
         .bitwidth = ADC_BITWIDTH_12,
     };
-    ESP_ERROR_CHECK(adc_oneshot_config_channel(s_adc, ADC_CHANNEL_0, &c));
+    ESP_ERROR_CHECK(adc_oneshot_config_channel(s_adc, EPD_BAT_ADC_CHAN, &c));
+
+    /* 配置 ESP32-S3 Auto Light Sleep + BLE Modem Sleep */
+#if CONFIG_PM_ENABLE
+    esp_pm_config_t pm_cfg = {
+        .max_freq_mhz = 240,
+        .min_freq_mhz = 40,
+        .light_sleep_enable = true,
+    };
+    esp_err_t pm_err = esp_pm_configure(&pm_cfg);
+    ESP_LOGI(TAG, "[PM] esp_pm_configure(max=240MHz, min=40MHz, light_sleep=ON) -> %s",
+             esp_err_to_name(pm_err));
+    if (esp_pm_lock_create(ESP_PM_NO_LIGHT_SLEEP, 0, "moink_active", &s_pm_lock) == ESP_OK) {
+        esp_pm_lock_acquire(s_pm_lock);
+        s_smart_sleeping = false;
+        ESP_LOGI(TAG, "[PM] initial state=ACTIVE (PM lock held, 60s grace window)");
+    }
+#endif
 
     power_activity();
+}
+
+void power_smart_wake(const char *reason)
+{
+    power_activity();
+    if (!s_smart_sleeping) return;
+    s_smart_sleeping = false;
+#if CONFIG_PM_ENABLE
+    if (s_pm_lock) esp_pm_lock_acquire(s_pm_lock);
+#endif
+    int64_t slept_ms = (esp_timer_get_time() - s_sleep_enter_us) / 1000;
+    ESP_LOGI(TAG, "[PM] >>> WAKE -> ACTIVE (reason=%s, stayed in SMART_SLEEP for %lld ms)",
+             reason ? reason : "activity", (long long)slept_ms);
+#if CONFIG_PM_PROFILING
+    esp_pm_dump_locks(stdout);
+#endif
+    ble_svc_set_slow_adv(false);
+}
+
+void power_smart_sleep(void)
+{
+    if (s_smart_sleeping) return;
+    s_smart_sleeping = true;
+    s_sleep_enter_us = esp_timer_get_time();
+    ble_svc_set_slow_adv(true);
+    ESP_LOGI(TAG, "[PM] <<< IDLE %lus -> ENTERING SMART_SLEEP (BLE slow adv 500ms, releasing PM lock)",
+             (unsigned long)power_idle_s());
+#if CONFIG_PM_ENABLE
+    if (s_pm_lock) esp_pm_lock_release(s_pm_lock);
+#endif
+}
+
+bool power_is_smart_sleeping(void)
+{
+    return s_smart_sleeping;
 }
 
 void power_activity(void)
@@ -87,7 +151,7 @@ bool power_auto_wake(void) { return s_auto_wake; }
 
 uint32_t power_wakeup_causes(void)
 {
-    return esp_sleep_get_wakeup_causes();
+    return get_wakeup_causes_bitmap();
 }
 
 uint32_t power_mono_s(void)
@@ -119,22 +183,8 @@ uint32_t power_next_wake_s(void)
 
 bool power_should_sleep(void)
 {
-    const moink_settings_t *s = settings_get();
-    uint32_t limit = s->sleep_s;
-
-    if (s_auto_wake) {
-        /* 定时醒来：用短窗口等人，除非用户设了更短的空闲超时。 */
-        if (limit == 0 || limit > AUTO_WAKE_WINDOW_S) limit = AUTO_WAKE_WINDOW_S;
-    } else if (limit == 0 && power_next_wake_s() > 0) {
-        /* 「不休眠」+ 有定时节奏 = R1.4.0 的死角：永不入睡 → 定时器从没被武装 →
-           轮播 / 日历一次也不会推进。此时按短窗口入睡，把定时链路跑起来。
-           注意语义变化：不休眠 + 开了节奏，空闲 3 分钟后仍会睡。 */
-        limit = AUTO_WAKE_WINDOW_S;
-    }
-    if (limit == 0) return false;
-
-    TickType_t idle = xTaskGetTickCount() - s_last_activity;
-    return idle >= pdMS_TO_TICKS(limit * 1000);
+    /* 按键休眠/唤醒已禁用：保持常驻在线，随时可通过 BLE 连接 */
+    return false;
 }
 
 void power_enter_deep_sleep(void)
@@ -143,17 +193,10 @@ void power_enter_deep_sleep(void)
        会把它标 ABORTED 永久回滚（R1.5.3 定时自醒路径实机踩过），所以睡前必须
        把确认窗口结掉。已确认时这里是空操作。 */
     ota_web_confirm_flush();
-    /* 先立闸门：esp_wifi_stop() 会抛 STA_DISCONNECTED，回调若去重连会 abort（R1.5.0）。 */
-    netif_sta_suspend_begin();
-    esp_wifi_stop();
+    ble_svc_stop();
     epd_panel_deep_sleep();
 
-    /* 唤醒键：GPIO5 上拉、按钮接 GND，低电平唤醒（已验证路径）。 */
-    gpio_pullup_en((gpio_num_t)EPD_PIN_WAKE_BTN);
-    gpio_pulldown_dis((gpio_num_t)EPD_PIN_WAKE_BTN);
-    gpio_set_direction((gpio_num_t)EPD_PIN_WAKE_BTN, GPIO_MODE_INPUT);
-    ESP_ERROR_CHECK(esp_sleep_enable_gpio_wakeup_on_hp_periph_powerdown(
-        1ULL << EPD_PIN_WAKE_BTN, ESP_GPIO_WAKEUP_GPIO_LOW));
+    /* 唤醒按键已禁用：不配置 EXT0/GPIO 唤醒源 */
 
     /* 各独立节奏取最小：谁先到期谁醒，醒来只做到期的那件事。
        先把本次清醒时长折进累加器，再记下武装秒数供下次开机补账。 */
@@ -180,7 +223,7 @@ int power_battery_mv(void)
     static int s_valid = 0;
 
     int raw = 0;
-    if (adc_oneshot_read(s_adc, ADC_CHANNEL_0, &raw) != ESP_OK) { s_valid = 0; return -1; }
+    if (adc_oneshot_read(s_adc, EPD_BAT_ADC_CHAN, &raw) != ESP_OK) { s_valid = 0; return -1; }
     int mv = raw * BAT_FULLSCALE_MV / BAT_ADC_MAX * BAT_DIV_NUM / BAT_DIV_DEN;
 
     if (mv < BAT_MV_MIN || mv > BAT_MV_MAX) { s_valid = 0; return -1; }

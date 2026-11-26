@@ -78,7 +78,7 @@ def main():
     print()
 
     cmd = [sys.executable, "-m", "esptool",
-           "--chip", "esp32c3",
+           "--chip", "esp32s3",
            "--port", port,
            "--baud", str(a.baud)]
     if a.no_stub:

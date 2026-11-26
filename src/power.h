@@ -70,4 +70,9 @@ void power_enter_deep_sleep(void);
 /* 电池电压 mV 粗测（分压 470k:100k；满量程需按板实测标定）。 */
 int power_battery_mv(void);
 
+/* 智能轻睡管理：ACTIVE（持 PM 锁，全速不睡）<-> SMART_SLEEP（释放 PM 锁，自动 Light Sleep） */
+void power_smart_wake(const char *reason);
+void power_smart_sleep(void);
+bool power_is_smart_sleeping(void);
+
 #endif /* MOINK_POWER_H */

@@ -57,8 +57,10 @@ extern const epd_profile_t EPD_PROFILES[EPD_PANEL_COUNT];
 /*
  * 引脚映射（R 系列：RST 自旧项目 GPIO2 改到 GPIO3）
  *   SCK=4  MOSI=6  CS=7  DC=1  RST=3  BUSY=10
- *   唤醒键 : GPIO5 -> GND（C3 深睡唤醒域 GPIO0..5 内空闲脚；兼做长按恢复出厂）
- *   电池 ADC : GPIO0（ADC1_CH0——ADC2 与 WiFi 共用不可用）
+ *   唤醒键 : GPIO5 -> GND（S3 RTC_GPIO5 / C3 GPIO0..5 唤醒域内空闲脚；兼做长按恢复出厂）
+ *   电池 ADC :
+ *     - ESP32-S3: GPIO2（ADC1_CH1；S3 上 GPIO0 无 ADC 且为 BOOT 脚，GPIO1 被 DC 占用）
+ *     - ESP32-C3: GPIO0（ADC1_CH0——ADC2 与 WiFi 共用不可用）
  */
 #define EPD_PIN_SCK      4
 #define EPD_PIN_MOSI     6
@@ -67,7 +69,13 @@ extern const epd_profile_t EPD_PROFILES[EPD_PANEL_COUNT];
 #define EPD_PIN_RST      3
 #define EPD_PIN_BUSY     10
 #define EPD_PIN_WAKE_BTN 5
+#if defined(CONFIG_IDF_TARGET_ESP32S3)
+#define EPD_PIN_BAT_ADC  2
+#define EPD_BAT_ADC_CHAN ADC_CHANNEL_1
+#else
 #define EPD_PIN_BAT_ADC  0
+#define EPD_BAT_ADC_CHAN ADC_CHANNEL_0
+#endif
 
 /* 初始化 SPI 总线 + GPIO。成功返回 0。 */
 int epd_init(void);
