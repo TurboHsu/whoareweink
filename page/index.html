@@ -6,7 +6,7 @@
 <meta name="theme-color" content="#f6f2eb" id="metaTheme">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<meta name="moink-page-version" content="R1.5.8">
+<meta name="moink-page-version" content="R1.6.0">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🙋</text></svg>">
 <title>WhoareweInk</title>
 <script>
@@ -991,7 +991,7 @@ details summary{ cursor:pointer; font-weight:600; font-size:14px; color:var(--in
 </main>
 
 <footer id="appFoot">
-  <span>🙋 WhoareweInk<b id="footVer"></b> · by TurboHsu</span>
+  <span><a href="https://github.com/TurboHsu/whoareweink" target="_blank" rel="noopener noreferrer">🙋 WhoareweInk</a><b id="footVer"></b> · by TurboHsu</span>
   <span id="footCredit">基于原作者 mccding / atunverse 的 <a href="https://github.com/mccding/huaweimoink" target="_blank" rel="noopener noreferrer">MoInk</a> 修改</span>
 </footer>
 <script>
@@ -2112,7 +2112,7 @@ var previewOK = false;   /* 图像管线离线跑通标记：预览成功才允�
 /* WebBluetooth 模式下，未连上蓝牙时自动进入本地预览（可正常选图/裁剪/调色/预览） */
 function isOffline(){ return !MoInkBLE.connected; }
 
-function msg(s, cls){ msgEl.textContent = s; msgEl.className = cls || ""; }
+function msg(s, cls){ msgEl.textContent = (typeof translateMsg === "function") ? translateMsg(s) : s; msgEl.className = cls || ""; }
 
 var LS_KEY = "moink.cfg4";
 var LS_KEY_OLD = "einkframe.cfg4";
@@ -2188,15 +2188,15 @@ function preview(){
   try {
     var div = fast ? 2 : 1;
     renderTo(prevEl, Math.round(EW/div), Math.round(EH/div));
-    statHintEl.textContent = fast ? "正在生成预览…" : "";
+    statHintEl.textContent = fast ? L("正在生成预览…", "Rendering preview…") : "";
     previewOK = true;
     goEl.disabled = !img || !previewOK;
-    if (!fast) msg("预览完成，可以上传了", "");
+    if (!fast) msg(L("预览完成，可以上传了", "Preview ready — tap Upload to send"), "");
   } catch (e){
     previewOK = false;
-    statHintEl.textContent = "预览失败：" + e.message;
+    statHintEl.textContent = L("预览失败：", "Preview failed: ") + e.message;
     goEl.disabled = true;
-    if (!fast) msg("预览失败：" + e.message + "，请重试", "err");
+    if (!fast) msg(L("预览失败：", "Preview failed: ") + e.message, "err");
   }
   previewBusy = false;
   if (previewWant){ preview(); return; }
@@ -3110,44 +3110,45 @@ function odUp(e){
 function setBar(frac){ barEl.style.display = "block"; fillEl.style.width = Math.round(frac*100) + "%"; }
 function upload(){
   if (isOffline()){
-    msg("请先连接 MoInk 蓝牙设备", "err");
-    showToast("请先选择并连接蓝牙设备", "");
+    msg(L("请先连接蓝牙设备", "Please connect a BLE device first"), "err");
+    showToast(L("请先选择并连接蓝牙设备", "Select a BLE device to connect"), "");
     openBleSheet();
     return;
   }
-  if (!img){ msg("请先选择图片", "err"); return; }
-  if (!previewOK){ msg("预览生成中，请稍候再上传", "err"); return; }
+  if (!img){ msg(L("请先选择图片", "Please add an image first"), "err"); return; }
+  if (!previewOK){ msg(L("预览生成中，请稍候再上传", "Rendering preview, please wait…"), "err"); return; }
   goEl.disabled = true;
   clearTimeout(goResetTmr);
   stepDone = false;
-  goEl.textContent = "正在合成…";
-  msg("正在合成画面…", "");
+  goEl.textContent = L("正在合成…", "Encoding…");
+  msg(L("正在合成画面…", "Encoding 4-color frame…"), "");
   var payload;
   try { payload = packFull(); }
-  catch(e){ msg("合成失败：" + e.message, "err"); goEl.disabled = false; goEl.textContent = GO_LABEL; return; }
+  catch(e){ msg(L("合成失败：", "Encode failed: ") + e.message, "err"); goEl.disabled = false; goEl.textContent = GO_LABEL; return; }
   var body = frameWithHeader(payload);
-  msg("正在通过蓝牙上传 " + (body.length/1024).toFixed(0) + " KB…", "");
+  msg(L("正在通过蓝牙上传 ", "Uploading ") + (body.length/1024).toFixed(0) + L(" KB…", " KB over BLE…"), "");
   setBar(0);
-  goEl.textContent = "上传中 0%";
+  goEl.textContent = L("上传中 0%", "Uploading 0%");
   devUpload("/api/frame", body, function(loaded, total){
     setBar(loaded / total);
-    goEl.textContent = "上传中 " + Math.round(loaded / total * 100) + "%";
+    goEl.textContent = L("上传中 ", "Uploading ") + Math.round(loaded / total * 100) + "%";
   }).then(function(res){
     barEl.style.display = "none";
     if (res.status === 200){
-      msg("已上传，屏幕刷新中…（约 15~25 秒后完成）", "ok");
-      goEl.textContent = "已上传 ✓";
+      msg(L("已上传，屏幕刷新中…（约 15~25 秒后完成）", "Uploaded! E-ink refreshing… (~15–25s)"), "ok");
+      showToast(L("已上传，墨水屏刷新中…", "Uploaded! Refreshing screen…"), "ok");
+      goEl.textContent = L("已上传 ✓", "Uploaded ✓");
       goResetTmr = setTimeout(function(){ goEl.textContent = GO_LABEL; }, 2600);
       stepDone = true;
     } else {
-      msg("上传失败：" + (res.responseText || ("状态 " + res.status)), "err");
+      msg(L("上传失败：", "Upload failed: ") + (res.responseText || ("HTTP " + res.status)), "err");
       goEl.textContent = GO_LABEL;
     }
     goEl.disabled = !img;
     updateSteps();
   }).catch(function(e){
     barEl.style.display = "none";
-    msg("蓝牙上传失败：" + (e && e.message ? e.message : "请确认蓝牙已连接"), "err");
+    msg(L("蓝牙上传失败：", "BLE upload failed: ") + (e && e.message ? e.message : L("请确认蓝牙已连接", "check BLE connection")), "err");
     goEl.textContent = GO_LABEL;
     goEl.disabled = !img;
     updateSteps();
@@ -3294,9 +3295,57 @@ function loadSettings(){
 var SETT_LABEL = { panel:"屏幕", hflip:"左右镜像", a1_mode:"A1 驱动",
                    wifi_pwr:"WiFi 功率", sleep_s:"休眠", wake_s:"自动唤醒",
                    ssid:"热点名", pass:"热点密码" };
+function translateMsg(s){
+  if (!window.IS_EN || !s) return s;
+  var map = [
+    ["保存中…", "Saving…"],
+    ["✓ 已保存并生效", "✓ Saved & applied"],
+    ["✓ 设置未变化，无需保存", "✓ No changes"],
+    ["✓ 已保存到设备（未上屏）", "✓ Saved to device"],
+    ["✓ 已上屏（屏幕刷新中）", "✓ Pushed to screen (refreshing…)"],
+    ["蓝牙上屏中…", "Pushing over BLE…"],
+    ["写入设备…", "Writing to device…"],
+    ["同步中…", "Syncing…"],
+    ["删除中…", "Deleting…"],
+    ["换图中…", "Switching…"],
+    ["恢复中…", "Resetting…"],
+    ["清理中（约 40~60 秒）…", "Clearing ghosting (~40–60s)…"],
+    ["✓ 残影清理完成", "✓ Ghosting cleared"],
+    ["✗ 清理失败，请重试", "✗ Clear failed, retry"],
+    ["✓ 已恢复出厂，设备重启中…", "✓ Factory reset, rebooting…"],
+    ["✓ 固件已写入，设备重启中…", "✓ Firmware written, rebooting…"],
+    ["⚠ 本地预览（未连设备）：只在本页生效，未写入设备", "⚠ Offline: connect BLE to save to device"],
+    ["⚠ 本地预览（未连设备）：无法上传", "⚠ Offline: connect BLE to upload"],
+    ["⚠ 本地预览（未连设备）：无法加入轮播", "⚠ Offline: connect BLE to add to carousel"],
+    ["⚠ 本地预览（未连设备）：无法触发换图", "⚠ Offline: connect BLE first"],
+    ["⚠ 本地预览（未连设备）：无法上屏", "⚠ Offline: connect BLE first"],
+    ["⚠ 本地预览（未连设备）：日期未写入设备", "⚠ Offline: connect BLE to sync date"],
+    ["⚠ 本地预览（未连设备）：画面只在本页，未写入设备", "⚠ Offline: saved locally in browser only"],
+    ["✗ 保存失败：连接中断，请重试", "✗ Save failed: connection lost"],
+    ["✗ 同步失败：连接中断，请重试", "✗ Sync failed: connection lost"],
+    ["✗ 删除失败：连接中断，请重试", "✗ Delete failed: connection lost"],
+    ["✗ 请先在「拍立得」页选择图片", "✗ Add an image in Polaroid tab first"],
+    ["✗ 请先选择文件（.bin 固件 / .html 控制页）", "✗ Select a .bin firmware file first"],
+    ["✗ 蓝牙 OTA 仅支持 .bin 固件文件（网页已直接托管在浏览器端）", "✗ BLE OTA accepts .bin firmware files only"]
+  ];
+  for (var i = 0; i < map.length; i++){
+    if (s === map[i][0]) return map[i][1];
+  }
+  return s.replace("已恢复默认参数", "Defaults restored")
+          .replace("蓝牙上屏 ", "Pushing ")
+          .replace("加入中 ", "Adding ")
+          .replace("上传固件 ", "Uploading FW ")
+          .replace("✓ 已加入轮播（第 ", "✓ Added to carousel (#")
+          .replace(" 张）", ")")
+          .replace("✓ 已删除第 ", "✓ Removed #")
+          .replace(" 张", "")
+          .replace("✗ 保存失败：设备返回 ", "✗ Save failed: status ")
+          .replace("，请重试", ", please retry")
+          .replace("✓ 设备名已保存（断开重连后生效）", "✓ Name saved (reconnect to apply)");
+}
 function saveState(id, kind, text){
   var el = id ? $(id) : null; if (!el) return;
-  el.textContent = text || "";
+  el.textContent = translateMsg(text || "");
   el.className = "savestate " + (kind || "");
   if (el._t){ clearTimeout(el._t); el._t = null; }
   if (kind === "ok"){    /* 成功 8 秒后自动淡出；失败 / 待核对常驻，直到下次操作 */

@@ -154,6 +154,6 @@
  * 版本号推进幅度按上表取值。
  */
 #define MOINK_API_VERSION   2
-#define MOINK_VERSION       "R1.5.8"
+#define MOINK_VERSION       "R1.6.0"
 
 #endif /* MOINK_VERSION_H */
