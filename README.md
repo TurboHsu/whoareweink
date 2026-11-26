@@ -2,6 +2,8 @@
 
 > 🌐 **在线控制网页（WebBluetooth / PWA）**：**[https://whoareweink.0v0.rs/](https://whoareweink.0v0.rs/)**
 >
+> 🧩 **3D 打印外壳（OpenSCAD）**：**[TurboHsu/OpenSCAD-Models · huawei_eink](https://github.com/TurboHsu/OpenSCAD-Models/tree/master/huawei_eink)**
+>
 > 基于 **[mccding/huaweimoink](https://github.com/mccding/huaweimoink)**（原项目源自 [atunverse/moink](https://github.com/atunverse/moink)）深度改造的 **ESP32-S3 + WebBluetooth** 四色电子墨水屏（768×552 黑/白/黄/红）电子拍立得 / 桌面相框 / 待办挂件。
 
 ---
@@ -35,6 +37,8 @@
 | `BUSY` | `10` | 墨水屏忙信号 |
 | 电池 ADC | `2` | `ADC1_CH1`（470k:100k 分压，可选） |
 | 唤醒键 | `5` | 已禁用（本版采用 Auto Light Sleep + BLE 自动唤醒，无需外置按键） |
+
+配套 **3D 打印外壳**（OpenSCAD 源码与模型）：[https://github.com/TurboHsu/OpenSCAD-Models/tree/master/huawei_eink](https://github.com/TurboHsu/OpenSCAD-Models/tree/master/huawei_eink)
 
 ---
 
