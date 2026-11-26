@@ -97,11 +97,12 @@ header .brandMark{
   display:inline-flex; align-items:center; justify-content:center;
   box-shadow:0 1px 4px rgba(43,38,32,.06);
 }
-header h1{ margin:0; font-size:18px; font-weight:700; letter-spacing:.3px; line-height:1.2; }
-header .sub{ margin-top:1px; font-size:11.5px; color:var(--mut); line-height:1.2; }
-#hdrBrand{ display:flex; align-items:center; gap:10px; min-width:0; }
-#hdrBrand > div{ min-width:0; }
-#hdrL,#hdrR{ display:flex; align-items:center; gap:8px; min-width:0; }
+header h1{ margin:0; font-size:18px; font-weight:700; letter-spacing:.3px; line-height:1.2; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+header .sub{ margin-top:1px; font-size:11.5px; color:var(--mut); line-height:1.2; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+#hdrBrand{ display:flex; align-items:center; gap:10px; min-width:0; max-width:100%; }
+#hdrBrand > div{ min-width:0; overflow:hidden; }
+#hdrL{ display:flex; align-items:center; gap:8px; flex:1 1 auto; min-width:0; overflow:hidden; }
+#hdrR{ display:flex; align-items:center; gap:8px; flex:0 0 auto; }
 .iconbtn{
   width:38px; height:38px; padding:0; flex-shrink:0; display:inline-flex;
   align-items:center; justify-content:center; background:var(--card);
@@ -156,6 +157,7 @@ footer#appFoot a:hover{ color:var(--acc-deep); border-bottom-color:var(--acc-dee
   background:var(--bg-soft); padding:2px 7px; border-radius:99px;
 }
 .row{ display:flex; align-items:center; gap:10px; margin:10px 0; flex-wrap:wrap; }
+.row > span{ max-width:100%; min-width:0; }
 .row label{ font-size:13.5px; color:var(--mut); min-width:58px; font-weight:500; }
 .hint{ font-size:12.5px; color:var(--mut); margin:6px 0; line-height:1.5; }
 
@@ -245,7 +247,7 @@ button.preset.on{
 /* 表单控件 */
 input[type=text],input[type=password],input[type=number],input[type=time],select,textarea{
   font-family:inherit; font-size:14px; border:1px solid var(--line-strong); border-radius:11px;
-  padding:9px 11px; background:var(--input-bg); color:var(--ink);
+  padding:9px 11px; background:var(--input-bg); color:var(--ink); max-width:100%; min-width:0;
   transition:border-color .15s, box-shadow .15s;
 }
 input[type=text]:focus,input[type=password]:focus,input[type=number]:focus,input[type=time]:focus,select:focus,textarea:focus{
@@ -272,9 +274,9 @@ input[type=file]{ font-size:13px; max-width:100%; }
 #drop b{ color:var(--ink); font-size:15px; display:inline-block; margin-bottom:2px; }
 #drop.has{ border-style:solid; border-color:var(--line-strong); padding:12px 14px; background:var(--bg); }
 #drop.has br,#drop.has span{ display:none; }
-#filerow{ display:flex; align-items:center; gap:10px; margin-top:10px; padding:8px 10px; background:var(--bg); border-radius:12px; }
-#thumb{ width:52px; height:40px; object-fit:cover; border-radius:8px; border:1px solid var(--line); }
-#fname{ font-size:12.5px; color:var(--mut); flex:1; word-break:break-all; }
+#filerow{ display:flex; align-items:center; gap:8px; flex-wrap:wrap; margin-top:10px; padding:8px 10px; background:var(--bg); border-radius:12px; }
+#thumb{ width:52px; height:40px; object-fit:cover; border-radius:8px; border:1px solid var(--line); flex-shrink:0; }
+#fname{ font-size:12.5px; color:var(--mut); flex:1 1 100px; min-width:80px; word-break:break-all; }
 /* PPT 多图自由排版画布编辑器 */
 #pptStageWrap{
   position:relative; width:100%; max-width:340px; margin:8px auto 10px;
@@ -330,7 +332,7 @@ input[type=file]{ font-size:13px; max-width:100%; }
 .padGrid input[type=number]{ width:100%; min-width:0; padding:5px 4px; box-sizing:border-box; }
 .padGrid input[type=checkbox]{ margin:0; flex:none; }
 @media (max-width:520px){ .padGrid{ grid-template-columns:repeat(2,1fr); } }
-.row .pair{ display:inline-flex; align-items:center; gap:6px; white-space:nowrap; }
+.row .pair{ display:inline-flex; align-items:center; gap:6px; white-space:nowrap; max-width:100%; }
 #prev{ display:block; width:100%; max-width:360px; margin:0 auto; border:1px solid var(--line);
        border-radius:8px; background:#fff; }
 #stathint{ font-size:12px; color:var(--mut); text-align:center; margin:4px 0 6px; }
@@ -416,7 +418,7 @@ details[open] > summary{ margin-bottom:8px; padding-bottom:8px; border-bottom:1p
   padding:14px 16px; margin-bottom:14px;
 }
 .bleHero.ok{ background:linear-gradient(135deg, #ebf7f1 0%, #f5faf7 100%); border-color:rgba(36,122,75,.22); }
-.bleHeroTop{ display:flex; align-items:center; justify-content:space-between; gap:10px; }
+.bleHeroTop{ display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap; }
 .bleHeroName{ font-size:16px; font-weight:700; display:flex; align-items:center; gap:8px; }
 .bleDot{ width:9px; height:9px; border-radius:50%; background:#b4a88f; flex-shrink:0; }
 .bleHero.ok .bleDot{ background:var(--ok); box-shadow:0 0 0 4px rgba(36,122,75,.16); }
@@ -510,7 +512,44 @@ details summary{ cursor:pointer; font-weight:600; font-size:14px; color:var(--in
 .slider output{ font-size:12px; color:var(--mut); width:44px; text-align:right; }
 .dmark{ display:inline-block; margin-left:6px; font-size:11px; color:var(--acc2); }
 .dmark.off{ visibility:hidden; }
-@media (max-width:480px){ .slider label{ width:66px; } }
+@media (max-width:560px){
+  header{ padding:calc(8px + env(safe-area-inset-top)) 10px 8px; gap:6px; }
+  header .brandMark{ width:30px; height:30px; border-radius:9px; font-size:17px; }
+  header h1{ font-size:15px; letter-spacing:0; }
+  header .sub{ display:none; }
+  #hdrBrand{ gap:6px; }
+  #hdrL{ gap:6px; }
+  #hdrR{ gap:5px; }
+  #hdrR .iconbtn{ width:34px; height:34px; border-radius:10px; }
+  #hdrR .iconbtn svg{ width:16px; height:16px; }
+  #backBtn{ height:34px; padding:0 10px 0 8px; gap:4px; border-radius:10px; }
+  #backBtn b{ font-size:13px; }
+  #conn{ padding:6px 9px; font-size:12px; gap:5px; max-width:96px; }
+  #conn::before{ width:7px; height:7px; }
+  #pwaInstallBtn{ padding:5px 8px !important; font-size:11.5px !important; min-height:32px; }
+}
+@media (max-width:480px){
+  main{ padding:10px 10px 48px; }
+  .card{ padding:14px 12px; border-radius:16px; }
+  .slider label{ width:66px; }
+  #cvtabs{ gap:3px; padding:3px; }
+  #cvtabs .cvTab{ padding:8px 6px; font-size:13px; gap:4px; white-space:nowrap; min-height:40px; }
+  #cvtabs .cvTab svg{ width:15px; height:15px; }
+  #steps{ gap:5px; padding:5px 10px; font-size:11.5px; }
+  .pptTools button.mini{ padding:7px 10px; min-height:36px; font-size:12.5px; }
+  #todoList .tdItem{ gap:6px; }
+  #todoList .tdBtn{ width:34px; height:34px; font-size:14px; }
+  #bleSheet{ padding:12px 14px calc(18px + env(safe-area-inset-bottom)); }
+}
+@media (max-width:360px){
+  header{ padding:calc(8px + env(safe-area-inset-top)) 8px 8px; gap:5px; }
+  header .brandMark{ width:26px; height:26px; border-radius:8px; font-size:15px; }
+  header h1{ font-size:14px; }
+  #hdrBrand{ gap:5px; }
+  #hdrR{ gap:4px; }
+  #hdrR .iconbtn{ width:32px; height:32px; }
+  #conn{ padding:5px 8px; font-size:11.5px; max-width:86px; }
+}
 </style>
 </head>
 <body>
