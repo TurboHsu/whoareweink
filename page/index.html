@@ -1520,9 +1520,25 @@ var DMODE_HINT = {
   bayer:    "速度最快，带规则网点纹理感。",
   none:     "不做抖动，色块硬边，仅适合纯色图形。"
 };
+var CORE_EN = {
+  natural:  { lab: "Color Boost", hint: "Enhances warm tones while keeping cool areas clean black & white." },
+  adaptive: { lab: "Warm Tint",   hint: "Maps the full hue spectrum into red-yellow for maximum warmth." },
+  gray:     { lab: "Color Boost", hint: "Pure grayscale dithering. Ideal for documents and line art." },
+  naive:    { lab: "Color Boost", hint: "Direct 4-color dithering without warm color remapping." }
+};
+var DMODE_HINT_EN = {
+  fs:       "Fine error diffusion, best general-purpose choice.",
+  stucki:   "Crisper details and edges, similar to Floyd-Steinberg.",
+  jarvis:   "Smoother grain and softer tonal transitions.",
+  burkes:   "Lightweight and fast with slightly coarser grain.",
+  sierra:   "Fast lightweight error diffusion with natural texture.",
+  atkinson: "High contrast with bright highlights, great for photos.",
+  bayer:    "Fastest, ordered halftone pattern texture.",
+  none:     "No dithering, hard color blocks for flat graphics."
+};
 function syncDmodeHint(){
   var el = document.getElementById("dmodeHint");
-  if (el) el.textContent = DMODE_HINT[cfg.dither] || "";
+  if (el) el.textContent = (window.IS_EN ? DMODE_HINT_EN[cfg.dither] : DMODE_HINT[cfg.dither]) || "";
 }
 var FONTS = [
   { css:"-apple-system,'PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif", w:600 },
@@ -2691,6 +2707,7 @@ function setCtrlVal(c, val){
   cfg[c.key] = +el.value / c.sc;
 }
 function modeName(m){
+  if (window.IS_EN) return { natural:"Warm Natural", adaptive:"Full Warm", gray:"Grayscale", naive:"Direct 4-Color" }[m] || m;
   return { natural:"自然暖调", adaptive:"全面暖色", gray:"纯灰度", naive:"原色直出" }[m] || m;
 }
 function mark(elId, isDef){ var el = $(elId); if (el) el.classList.toggle("off", !!isDef); }
@@ -2717,8 +2734,8 @@ function refreshDefMarks(){
   mark("d-all", all);
   syncDmodeHint();
   $("advnote").textContent = all
-    ? "当前为默认参数（" + modeName(DEF.mode) + "）。"
-    : "已调整 " + nDiff + " 项；点「恢复默认参数」可还原。";
+    ? (window.IS_EN ? ("Using defaults (" + modeName(DEF.mode) + ").") : ("当前为默认参数（" + modeName(DEF.mode) + "）。"))
+    : (window.IS_EN ? (nDiff + " customized; click 'Reset Defaults' to restore.") : ("已调整 " + nDiff + " 项；点「恢复默认参数」可还原。"));
 }
 function applyMode(mode){
   cfg.mode = mode;
@@ -2726,8 +2743,9 @@ function applyMode(mode){
     b.classList.toggle("on", b.dataset.m === mode);
   });
   var m = CORE[mode] || CORE.natural;
-  $("coreLab").textContent = m.lab;
-  $("coreHint").textContent = m.hint;
+  var me = (window.IS_EN && CORE_EN[mode]) ? CORE_EN[mode] : m;
+  $("coreLab").textContent = me.lab;
+  $("coreHint").textContent = me.hint;
   if (m.key){
     coreEl.disabled = false;
     coreEl.value = Math.round(cfg[m.key]*100);
@@ -3558,7 +3576,7 @@ function carRenderList(j){
 function carRefresh(){
   if (isOffline()){
     $("carCount").textContent = "—";
-    $("carList").innerHTML = '<div class="hint">本地预览（未连设备）：无法读取轮播列表。</div>';
+    $("carList").innerHTML = '<div class="hint">' + (window.IS_EN ? 'Offline preview (not connected): connect BLE to manage carousel.' : '本地预览（未连设备）：连接蓝牙后可读取和管理轮播列表。') + '</div>';
     return;
   }
   devFetch(api("/api/carousel/list?t=" + Date.now()))
@@ -3853,9 +3871,10 @@ function calRefresh(){
   var sn = $("calSntp");
   if (isOffline()){
     calState = null; calLast = null;
-    $("calNow").textContent = "本地预览（未连设备）";
-    $("calNext").textContent = "本地预览（未连设备）";
-    if (sn) sn.textContent = "本地预览（未连设备）";
+    var offTxt = window.IS_EN ? "Not connected" : "未连接蓝牙";
+    $("calNow").textContent = offTxt;
+    $("calNext").textContent = offTxt;
+    if (sn) sn.textContent = offTxt;
     return;
   }
   devFetch(api("/api/time?t=" + Date.now()))
@@ -4448,7 +4467,9 @@ function todoRefresh(){
     todoSaved = todoText(todoDoc);
     todoOff = false;
     todoSyncCfg(); todoRenderList(); todoSchedule();
-    $("todoCount").textContent = "本地预览（未连设备）：清单只存在这台浏览器，画面可看不可上屏。";
+    $("todoCount").textContent = window.IS_EN
+      ? "Offline preview (not connected): stored locally in browser; connect BLE to sync & push."
+      : "本地预览（未连设备）：清单暂存在浏览器，连接蓝牙后同步并上屏。";
     return;
   }
   devFetch(api("/api/todo?t=" + Date.now()))
@@ -4961,8 +4982,53 @@ function applyI18n(){
   st('button.preset[data-m="naive"]', "原色直出", "Direct 4-Color");
   st("#adv > summary", "高级图像设置", "Advanced Image Settings");
   st('label[for="dmode"]', "抖动", "Dither");
+  st('#dmode option[value="none"]', "无抖动", "None");
   st('label[for="space"]', "色域", "Space");
+  st('#space option[value="std"]', "标准", "Standard");
+  st('#space option[value="linear"]', "线性光", "Linear");
+  var lvLab = $("levels") && $("levels").parentNode;
+  if (lvLab && lvLab.lastChild && lvLab.lastChild.nodeType === 3) lvLab.lastChild.nodeValue = en ? " Auto Levels" : " 自动色阶";
   st("#resetAdv", "恢复默认参数", "Reset Defaults");
+
+  /* Advanced slider labels + Default badge */
+  var ctrlMap = {
+    bright: ["亮度", "Brightness"], contrast: ["对比度", "Contrast"], gamma: ["伽马", "Gamma"],
+    sat: ["饱和度", "Saturation"], wcenter: ["暖色中心", "Warm Hue"], wspan: ["暖色跨度", "Warm Span"],
+    coolpull: ["冷色抑制", "Cool Pull"], coolcap: ["冷色上限", "Cool Cap"], cooldesat: ["冷色去饱和", "Cool Desat"],
+    warmpull: ["暖色吸引", "Warm Pull"], warmpullcap: ["暖色吸引上限", "Warm Cap"],
+    sharpen: ["锐化", "Sharpen"], dstr: ["抖动强度", "Dither Amt"]
+  };
+  Object.keys(ctrlMap).forEach(function(id){
+    var lb2 = document.querySelector('label[for="' + id + '"]');
+    if (lb2) lb2.textContent = en ? ctrlMap[id][1] : ctrlMap[id][0];
+    var dm = $("d-" + id);
+    if (dm) dm.textContent = en ? "Default" : "默认";
+  });
+
+  /* Padding card */
+  var padLab = $("padOn") && $("padOn").parentNode;
+  if (padLab && padLab.lastChild && padLab.lastChild.nodeType === 3) padLab.lastChild.nodeValue = en ? " Margins" : " 留白";
+  var padHints = document.querySelectorAll("#padCard .hint");
+  if (padHints[0]) padHints[0].textContent = en ? "Check sides to add white Polaroid borders (editable px)" : "勾选要加白边的边（默认 上/下 200、左/右 100，数值可改）";
+  if (padHints[1]) padHints[1].textContent = en ? "Text auto-flows into enabled margin areas (Top → Bottom → Left → Right)." : "添加文字时自动排入留白区（按 上→下→左→右 依次填充、多条文字自动分摊）：字号随留白尺寸自适应并居中；左/右留白文字自动竖排（中文逐字、英文按单词）。";
+  [["padTOn"," 上 "," Top "],["padBOn"," 下 "," Bottom "],["padLOn"," 左 "," Left "],["padROn"," 右 "," Right "]].forEach(function(p){
+    var cb = $(p[0]);
+    if (cb && cb.nextSibling && cb.nextSibling.nodeType === 3) cb.nextSibling.nodeValue = en ? p[2] : p[1];
+  });
+
+  /* Text card */
+  var txtLab = $("textOn") && $("textOn").parentNode;
+  if (txtLab && txtLab.lastChild && txtLab.lastChild.nodeType === 3) txtLab.lastChild.nodeValue = en ? " Add Text" : " 添加文字";
+  st("#textPanel > .hint", "拖动文字调整位置；右下圆点改大小，右上圆点转方向，左下圆点调宽窄，左上红点删除", "Drag text to move; handles: bottom-right resize, top-right rotate, bottom-left width, top-left delete.");
+  var fontNames = en ? ["System Sans", "Serif", "Cursive / Kaiti", "Monospace"] : ["系统默认", "宋体", "楷体", "等宽"];
+  var fontOpts = document.querySelectorAll("#tFont option");
+  for (var fi = 0; fi < fontOpts.length && fi < fontNames.length; fi++) fontOpts[fi].textContent = fontNames[fi];
+  var cNames = en ? ["Black", "White", "Yellow", "Red"] : ["黑", "白", "黄", "红"];
+  document.querySelectorAll("#tColor option").forEach(function(o, idx){ if (cNames[idx]) o.textContent = cNames[idx]; });
+  var scNames = en ? ["White", "Black", "Yellow", "Red"] : ["白边", "黑边", "黄边", "红边"];
+  document.querySelectorAll("#tStrokeC option").forEach(function(o, idx){ if (scNames[idx]) o.textContent = scNames[idx]; });
+  var bgNames = en ? ["None (Transparent)", "White", "Black", "Yellow", "Red"] : ["无（透明）", "白底", "黑底", "黄底", "红底"];
+  document.querySelectorAll("#tObjBg option").forEach(function(o, idx){ if (bgNames[idx]) o.textContent = bgNames[idx]; });
 
   st("#prevHint", "选择图片后这里显示屏幕效果", "Select an image to preview e-ink output");
   if (typeof GO_LABEL !== "undefined"){
@@ -4990,19 +5056,45 @@ function applyI18n(){
   sp("#todoIn", "如：驿站取快递", "e.g. Pick up package");
   st("#todoAdd", "添加", "Add");
   st('label[for="todoTpl"]', "版式", "Layout");
+  st('#todoTpl option[value="0"]', "A 横线条目表（黑牌 + 打勾删除线）", "A · Ruled List (Black header + checkboxes)");
+  st('#todoTpl option[value="1"]', "B 红色时间轴（红脊 + 黄底当前项）", "B · Red Timeline (Yellow highlight)");
   st('label[for="todoLang"]', "牌头语言", "Header Lang");
+  var tdRowHints = document.querySelectorAll("#paneTodo .row .hint");
+  if (tdRowHints[0]) tdRowHints[0].textContent = en ? "Applies to header date & labels only; your items stay as typed." : "只管牌头日期与「已完成」这类固定文字；条目内容照你输入的显示";
+  var tdPushCb = $("todoPush");
+  if (tdPushCb && tdPushCb.nextSibling && tdPushCb.nextSibling.nodeType === 3) tdPushCb.nextSibling.nodeValue = en ? " Auto-refresh screen on every change (~10–20s)" : " 每次改动都自动重排并上屏（约 10~20 秒闪刷）";
   st('label[for="todoPush"]', "勾选即上屏", "Auto Push");
   st("#todoShow", "立即上屏", "Push to Screen");
   st("#todoClear", "清空清单", "Clear All");
+  var tdHints = document.querySelectorAll("#paneTodo > .hint:not(#todoCount)");
+  if (tdHints[0]) tdHints[0].innerHTML = en ? "Stored <b>on the device</b> (up to 12 items × 20 chars) so any phone or PC reads the same list." : "清单存在<b>设备里</b>（不在手机浏览器）：换一台手机打开控制页读回的是同一份，勾到第几项也一并带过来。上限 12 条 × 每条 20 字；条数多、句子长时排不下的部分会被截断，画面下方方点数就是完成进度。";
+  if (tdHints[1]) tdHints[1].innerHTML = en ? "Uses the same frame pipeline (~10–20s refresh). Todo is independent from Carousel." : "上屏走的是和传图同一条链路，整屏刷新约 10~20 秒，期间页面操作会变慢。待办<b>不参与</b>「相册轮播」，也不会让设备自己醒来 —— 你改一次、它上屏一次。";
+  if (tdHints[2]) tdHints[2].innerHTML = en ? "Rendered in your browser using today's local date; preserved across OTA upgrades." : "画面上的日期取<b>手机上</b>的今天（渲染在浏览器完成），所以不需要先同步设备日期。升级固件不会丢清单；恢复出厂或长按按键会连同清单一起清空。";
 
   /* Carousel Tab */
   st("#paneCar h2", "相册轮播", "Album Carousel");
   st('label[for="carOn"]', "自动轮播", "Auto Cycle");
+  var carCb = $("carOn");
+  if (carCb && carCb.nextSibling && carCb.nextSibling.nodeType === 3) carCb.nextSibling.nodeValue = en ? " Automatically cycle to the next stored image on schedule" : " 到换图间隔就换下一张（直接上屏，不启热点）";
   st('label[for="carModeSel"]', "播放顺序", "Order");
+  st('#carModeSel option[value="0"]', "顺序循环", "Sequential");
+  st('#carModeSel option[value="1"]', "随机", "Random");
   st('label[for="carIntMin"]', "换图间隔", "Interval");
+  var carInt = $("carIntMin");
+  if (carInt && carInt.nextSibling && carInt.nextSibling.nodeType === 3) carInt.nextSibling.nodeValue = en ? " min" : " 分钟";
+  var carRowHints = document.querySelectorAll("#paneCar .row .hint:not(#carWakeHint):not(#carCount)");
+  if (carRowHints[0]) carRowHints[0].textContent = en ? "0 = disabled, min 5 min" : "0 = 不自动换图，最短 5 分钟";
+  var carSchedLab = $("carWakeHint") && $("carWakeHint").previousElementSibling;
+  if (carSchedLab) carSchedLab.textContent = en ? "Schedule" : "当前节奏";
   st("#carSaveCfg", "保存轮播设置", "Save Carousel");
+  var carListTitle = document.querySelector("#paneCar .row b");
+  if (carListTitle) carListTitle.textContent = en ? "Stored Frames" : "画面列表";
   st("#carAdd", "把当前画面加入轮播", "Add Current Image");
   st("#carAdvance", "立即换下一张", "Next Now");
+  var carHints = document.querySelectorAll("#paneCar > .hint");
+  if (carHints[0]) carHints[0].textContent = en ? "Up to 8 images are stored in internal flash and preserved across firmware upgrades." : "换图间隔与「自动唤醒」各自独立计时：到点设备自己醒来、显示下一张后回深睡（不启动热点、不耗连网时间）。手动「立即换下一张」会把下一次自动换图顺延一个完整间隔。画面存在设备内部，升级固件不丢；恢复出厂或长按按键会一并清空。";
+  if (carHints[1]) carHints[1].textContent = en ? "Carousel and Auto Calendar share the screen: enabling one automatically disables the other." : "换完图后设备约 15 秒内就回深睡（R1.5.7，为省电：换图那几十秒里热点是开着的）。所以别把本页一直开着等它换图 —— 它换完就会睡，下一次点击可能连不上；按一下机身按键或重新上电即可唤醒。";
+  if (carHints[2]) carHints[2].style.display = en ? "none" : "";
 
   /* Device Settings */
   st("#tab-device h2", "设备信息", "Device Info");
@@ -5019,23 +5111,77 @@ function applyI18n(){
   for (var j = 0; j < sums.length && j < sumLabels.length; j++) sums[j].textContent = sumLabels[j];
 
   st('label[for="sleepSel"]', "休眠", "Sleep");
+  st('#sleepSel option[value="60"]', "1 分钟", "1 min");
+  st('#sleepSel option[value="180"]', "3 分钟", "3 min");
+  st('#sleepSel option[value="300"]', "5 分钟", "5 min");
+  st('#sleepSel option[value="0"]', "不休眠", "Never (Smart Light Sleep)");
   st('label[for="wakeMin"]', "自动唤醒", "Auto Wake");
+  var wakeIn = $("wakeMin");
+  if (wakeIn && wakeIn.nextSibling && wakeIn.nextSibling.nodeType === 3) wakeIn.nextSibling.nodeValue = en ? " min" : " 分钟";
   st("#saveSleep", "保存休眠设置", "Save Power");
   st('label[for="apSsid"]', "设备名", "Name");
+  sp("#apSsid", "留空 = MoInk-XXXX", "Blank = MoInk-XXXX");
   st("#saveAp", "保存设备名", "Save Name");
+  var bleNameDet = $("apSsid") && $("apSsid").closest("details");
+  if (bleNameDet){
+    var bnHint = bleNameDet.querySelector(":scope > .hint");
+    if (bnHint) bnHint.textContent = en ? "Takes effect on next advertising cycle. No password required via WebBluetooth." : "修改后重新广播时生效，无需密码，通过 WebBluetooth 直接连接。";
+  }
   st('label[for="panelSel"]', "屏幕", "Panel");
   st('label[for="a1Sel"]', "A1 驱动", "A1 Mode");
+  st('#a1Sel option[value="1"]', "768×552 顺序", "768×552 Sequential");
+  st('#a1Sel option[value="2"]', "方案A 原生800×600", "Native 800×600");
+  var hfCb = $("hflip");
+  if (hfCb && hfCb.nextSibling && hfCb.nextSibling.nodeType === 3) hfCb.nextSibling.nodeValue = en ? " Horizontal Flip" : " 左右镜像";
   st("#savePanel", "保存", "Save");
+
+  /* Calendar details */
   st('label[for="calOn"]', "自动改日期", "Auto Date");
+  var calCb = $("calOn");
+  if (calCb && calCb.nextSibling && calCb.nextSibling.nodeType === 3) calCb.nextSibling.nodeValue = en ? " Refresh vertical calendar daily at the scheduled time" : " 每天到换日时刻自己醒来，把当天日历上屏后回深睡（不启热点）";
   st('label[for="calTod"]', "换日时刻", "Flip Time");
   st('label[for="calLang"]', "日历语言", "Language");
   st('label[for="calStyle"]', "日历样式", "Style");
+  st('#calStyle option[value="0"]', "暖纸（淡黄块 + 无框月格）", "Warm Paper (Yellow block)");
+  st('#calStyle option[value="1"]', "红格（大红字 + 表格）", "Red Grid (Bold red date)");
+  st('#calStyle option[value="2"]', "翻页牌（黑瓷砖 + 竖列月格）", "Flip Tile (Black card)");
+  st('#calStyle option[value="3"]', "打卡点阵（每行 5 个日期圆点）", "Dot Matrix (5 dots/row)");
+  var calNowLab = $("calNow") && $("calNow").previousElementSibling;
+  if (calNowLab) calNowLab.textContent = en ? "Device Date" : "设备日期";
+  var calNextLab = $("calNext") && $("calNext").previousElementSibling;
+  if (calNextLab) calNextLab.textContent = en ? "Next Flip" : "下次改日期";
+  var calSntpLab = $("calSntp") && $("calSntp").previousElementSibling;
+  if (calSntpLab) calSntpLab.textContent = en ? "Time Sync" : "自动校时";
   st("#calSaveCfg", "保存日历设置", "Save Calendar");
   st("#calSync", "同步今天日期", "Sync Date");
   st("#calShow", "立即显示今天", "Show Today");
+  var calBoxHints = document.querySelectorAll("#calBox > .hint");
+  if (calBoxHints[0]) calBoxHints[0].textContent = en ? "Time syncs automatically via BLE when you connect, or tap 'Sync Date' anytime." : "开着「启用联网」时，设备自己把日期校准，不必再手动点「同步今天日期」：开机、到点自醒都是先校时、再决定要不要换日。";
+  if (calBoxHints[1]) calBoxHints[1].textContent = en ? "Enabling Calendar or changing style/language refreshes the screen immediately (~15–25s)." : "开着日历时第一次点「保存日历设置」会立刻把当天刷上屏（整屏刷新约 15~25 秒，期间页面操作会变慢），之后每个换日时刻设备自己刷；只改语言 / 样式也是立刻重排当前画面。";
+  if (calBoxHints[2]) calBoxHints[2].textContent = en ? "Calendar and Carousel are mutually exclusive: enabling one turns off the other." : "日历与「相册轮播」抢同一块屏，只能有一个主人：开一个，另一个自动被关掉（保存后设备会回信说明关掉的是哪个），不必自己手动去关。";
+  var calSubDet = document.querySelector("#calBox > details");
+  if (calSubDet) calSubDet.style.display = en ? "none" : "";
+
+  /* Maintenance & OTA */
+  var otaDet = $("upGo") && $("upGo").closest("details");
+  if (otaDet){
+    var bs = otaDet.querySelectorAll(".row b");
+    if (bs[0]) bs[0].textContent = en ? "① Firmware Upgrade (BLE OTA)" : "① 固件升级（BLE OTA）";
+    if (bs[1]) bs[1].textContent = en ? "② Other" : "② 其它";
+    var otaLab = $("otaState") && $("otaState").previousElementSibling;
+    if (otaLab) otaLab.textContent = en ? "OTA Status" : "升级状态";
+    var oh = otaDet.querySelectorAll(":scope > .hint");
+    if (oh[0]) oh[0].innerHTML = en ? "Upload a compiled <b>.bin</b> firmware image over BLE OTA (preserves carousel, calendar & todo)." : "选择编译好的 <b>.bin</b> 固件文件，通过蓝牙 OTA 写入另一分区并自动重启（轮播相册、日历与待办保留）。";
+    if (oh[1]) oh[1].textContent = en ? "New firmware auto-confirms after ~12s; ABORTED indicates a previous upgrade rolled back." : "固件升级后新版本会自我确认一次（约 12 秒），确认前若被断电或重启，设备会退回旧版本且不报错。上面这行就是那件事的凭证：ABORTED = 有一次升级被静默回滚了，需要重刷。";
+    if (oh[2]) oh[2].textContent = en ? "Clear Ghosting = 2 full B/W flash cycles (~40–60s)." : "清理残影 = 2 次黑白全屏闪刷（约 40~60 秒）。";
+  }
   st("#upGo", "蓝牙上传并升级", "BLE OTA Upload");
   st("#clearBtn", "清理残影", "Clear Ghosting");
   st("#factory", "恢复出厂设置", "Factory Reset");
+
+  /* Refresh dynamic hints/labels */
+  if (typeof applyMode === "function") applyMode(cfg.mode || DEF.mode);
+  if (typeof refreshDefMarks === "function") refreshDefMarks();
 
   /* BLE Drawer */
   var sheetH3 = document.querySelector("#bleSheet .sheetHdr h3");
@@ -5064,6 +5210,11 @@ function applyI18n(){
 
   if (typeof updateSteps === "function") updateSteps();
   if (typeof renderBleSheet === "function") renderBleSheet();
+  if (isOffline()){
+    if (typeof carRefresh === "function") carRefresh();
+    if (typeof calRefresh === "function") calRefresh();
+    if (typeof todoRefresh === "function") todoRefresh();
+  }
 }
 
 $("langBtn").addEventListener("click", function(){
