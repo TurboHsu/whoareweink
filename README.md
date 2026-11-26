@@ -1,5 +1,7 @@
 # 🙋 WhoareweInk
 
+> 🌐 **在线控制网页（WebBluetooth / PWA）**：**[https://whoareweink.0v0.rs/](https://whoareweink.0v0.rs/)**
+>
 > 基于 **[mccding/huaweimoink](https://github.com/mccding/huaweimoink)**（原项目源自 [atunverse/moink](https://github.com/atunverse/moink)）深度改造的 **ESP32-S3 + WebBluetooth** 四色电子墨水屏（768×552 黑/白/黄/红）电子拍立得 / 桌面相框 / 待办挂件。
 
 ---
@@ -56,9 +58,13 @@ pio run -e moink
 pio run -e moink -t upload --upload-port COM3
 ```
 
-### 2. 打开控制网页（WebBluetooth）
+### 2. 打开控制网页（WebBluetooth / PWA）
 
-网页为单文件 [page/index.html](page/index.html)，**无需嵌入固件**，直接部署到任意 HTTPS 静态托管（GitHub Pages / Cloudflare Pages / Vercel 等）或在本地启动静态服务即可：
+直接访问已部署的在线页面（支持安装为手机/桌面 PWA，离线可用）：
+
+- **在线地址**：[https://whoareweink.0v0.rs/](https://whoareweink.0v0.rs/)
+
+如需本地运行或自行托管，网页位于 [page/](page/) 目录（含 `index.html`、`manifest.webmanifest`、`sw.js`、`icon.svg`），**无需嵌入固件**：
 
 ```bash
 cd page
