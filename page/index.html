@@ -3369,10 +3369,10 @@ function refreshInfo(){
     oEl.textContent = oNote ? oNote.text : "—";
     oEl.title = oNote ? "" : "旧固件不上报这一项，升级固件后可见";
     if (oNote) oEl.classList.add(oNote.kind);
-    $("i-bat").textContent = (j.bat_mv > 0) ? (j.bat_mv/1000).toFixed(2) + " V" : "未连接";
+    $("i-bat").textContent = (j.bat_mv > 0) ? (j.bat_mv/1000).toFixed(2) + " V" : L("未连接", "N/A");
     $("i-clients").textContent = j.clients != null ? j.clients : "—";
     var ok = (j.ssid != null);
-    $("conn").textContent = ok ? j.ssid : "连接蓝牙";
+    $("conn").textContent = ok ? j.ssid : L("连接蓝牙", "Connect BLE");
     $("conn").className = ok ? "ok" : "";
     if (typeof window._bleUpdateInfo === "function") window._bleUpdateInfo(j);
     if (j.panel) PANEL.name = j.panel;
@@ -3381,7 +3381,7 @@ function refreshInfo(){
     if (j.a1_mode != null) A1MODE = clamp(+j.a1_mode || 1, 1, A1MODE_MAX);
     if (applyPanelGeom(PANEL.id, A1MODE)) onGeomChanged();
     syncPanelRows();
-  }).catch(function(){ $("conn").textContent = "连接蓝牙"; $("conn").className = ""; });
+  }).catch(function(){ $("conn").textContent = L("连接蓝牙", "Connect BLE"); $("conn").className = ""; });
 }
 function loadSettings(){
   devFetch(api("/api/settings")).then(function(r){ return r.json(); }).then(function(s){
@@ -3651,12 +3651,13 @@ function carSyncHint(j){
   el.style.color = "";
   if (!j){ el.textContent = "—"; return; }
   var itv = +j.int_s || 0, next = +j.next_in_s || 0;
-  if (j.int_s == null){ el.textContent = "—（设备固件不含独立换图间隔，需 R1.5.0+）"; return; }
-  if (!j.on){ el.textContent = "自动轮播已关闭"; return; }
-  if (!itv){ el.textContent = "⚠ 未设换图间隔，不会自动换图"; el.style.color = "#a5701a"; return; }
-  if (!j.n){ el.textContent = "⚠ " + fmtEvery(itv) + "，但列表为空（先加入画面）"; el.style.color = "#a5701a"; return; }
-  /* next_in_s = 1 是固件的「已到期」标记，不是还剩 1 秒。 */
-  el.textContent = fmtEvery(itv) + " · " + (next <= 1 ? "已到换图点" : "约 " + fmtIn(next) + "后换下一张");
+  if (j.int_s == null){ el.textContent = "—"; return; }
+  if (!j.on){ el.textContent = L("自动轮播已关闭", "Auto Cycle is off"); return; }
+  if (!itv){ el.textContent = L("⚠ 未设换图间隔，不会自动换图", "⚠ Interval is 0 (paused)"); el.style.color = "#a5701a"; return; }
+  if (!j.n){ el.textContent = L("⚠ 列表为空（先加入画面）", "⚠ No frames stored yet"); el.style.color = "#a5701a"; return; }
+  el.textContent = window.IS_EN
+    ? ("Every " + Math.round(itv/60) + " min · " + (next <= 1 ? "due now" : "next in ~" + Math.max(1, Math.round(next/60)) + " min"))
+    : (fmtEvery(itv) + " · " + (next <= 1 ? "已到换图点" : "约 " + fmtIn(next) + "后换下一张"));
 }
 
 /* 载荷解码：packIdx 的逆 —— 载荷行 rp 对应竖屏列 H-1-rp；
@@ -3710,12 +3711,12 @@ function carRenderList(j){
   CAR_SLOTS = j.slots || CAR_SLOTS;
   carLast = { on: !!j.on, mode: +j.mode || 0, int_s: +j.int_s || 0 };
   carSyncHint(j);
-  $("carCount").textContent = (j.n || 0) + " / " + CAR_SLOTS + " 张";
+  $("carCount").textContent = (j.n || 0) + " / " + CAR_SLOTS + L(" 张", "");
   var box = $("carList");
   box.innerHTML = "";
   var items = j.items || [];
   if (!j.n){
-    box.innerHTML = '<div class="hint">还没有画面：先到「图片」页做好画面，再点「把当前画面加入轮播」。</div>';
+    box.innerHTML = '<div class="hint">' + L("还没有画面：先到「拍立得」页做好画面，再点「把当前画面加入轮播」。", "No frames yet — compose an image in Polaroid tab, then tap 'Add Current Image'.") + '</div>';
     return;
   }
   items.forEach(function(it, k){
@@ -3724,12 +3725,12 @@ function carRenderList(j){
     var holder = document.createElement("div");
     var no = document.createElement("div");
     no.className = "carNo";
-    no.textContent = "#" + (k + 1) + (k === j.cur ? " · 当前" : "");
+    no.textContent = "#" + (k + 1) + (k === j.cur ? L(" · 当前", " · Current") : "");
     var del = document.createElement("button");
     del.type = "button";
     del.className = "carDel";
     del.textContent = "×";
-    del.title = "删除第 " + (k + 1) + " 张";
+    del.title = L("删除第 " + (k + 1) + " 张", "Remove #" + (k + 1));
     del.setAttribute("aria-label", del.title);
     del.addEventListener("click", function(){ carDel(k); });
     d.appendChild(holder);
@@ -3737,7 +3738,7 @@ function carRenderList(j){
     d.appendChild(del);
     box.appendChild(d);
     if (it.ok) carFetchThumb(k, holder);
-    else holder.innerHTML = '<div class="carBroken">读取失败</div>';
+    else holder.innerHTML = '<div class="carBroken">' + L("读取失败", "Read failed") + '</div>';
   });
 }
 
@@ -3765,7 +3766,7 @@ function carRefresh(){
 
 function carDel(k){
   if (carBusy) return;
-  if (!confirm("删除第 " + (k + 1) + " 张？（不再参与轮播，槽位稍后自动复用）")) return;
+  if (!confirm(L("删除第 " + (k + 1) + " 张？（不再参与轮播，槽位稍后自动复用）", "Remove frame #" + (k + 1) + " from carousel?"))) return;
   carBusy = true;
   carPill("busy", "删除中…");
   devFetch(api("/api/carousel/del"), {
@@ -3965,18 +3966,20 @@ function calShowState(j){
   if (sn) sn.style.color = "";
   if (!j){ now.textContent = "—"; next.textContent = "—"; if (sn) sn.textContent = "—"; return; }
   if (!j.synced){
-    now.textContent = "⚠ 未同步（设备掉过电）";
+    now.textContent = L("⚠ 未同步（设备掉过电）", "⚠ Not synced (power lost)");
     now.style.color = "#a5701a";
   } else {
-    now.textContent = j.y + "年" + j.m + "月" + j.d + "日 星期" + CAL_WD[clamp(+j.wd || 0, 0, 6)];
+    var wdEn = ["Sun","Mon","Tue","Wed","Thu","Fri","Sat"][clamp(+j.wd || 0, 0, 6)];
+    now.textContent = window.IS_EN
+      ? (j.y + "-" + String(j.m).padStart(2,"0") + "-" + String(j.d).padStart(2,"0") + " (" + wdEn + ")")
+      : (j.y + "年" + j.m + "月" + j.d + "日 星期" + CAL_WD[clamp(+j.wd || 0, 0, 6)]);
   }
   if (sn){
     var tz = fmtTz(j.tz_min);
-    if (j.tz_min == null && j.sntp_at == null) sn.textContent = "此设备固件不含自动校时（需 R1.5.2 及以上）";
-    else if (!j.on) sn.textContent = tz + " · 日历关着时不自动校时";
+    if (j.tz_min == null && j.sntp_at == null) sn.textContent = "—";
+    else if (!j.on) sn.textContent = tz + L(" · 日历已关闭", " · Calendar off");
     else if (!(+j.sntp_at > 0)){
-      sn.textContent = tz + " · 尚未自动校时（下次醒来时补）";
-      sn.style.color = "#a5701a";
+      sn.textContent = tz + L(" · 连接蓝牙时自动同步", " · Syncs on BLE connect");
     } else {
       var age = (+j.mono || 0) - (+j.sntp_at || 0);
       sn.textContent = tz + " · " + (age < 90 ? "刚刚自动校过时" : fmtIn(age) + "前自动校过时");
@@ -4436,11 +4439,11 @@ function todoRenderList(){
   if (!box || !todoDoc) return;
   box.innerHTML = "";
   if (todoOff){
-    box.innerHTML = '<div class="hint">此设备固件不含待办功能（需 R1.5.0 及以上）。</div>';
+    box.innerHTML = '<div class="hint">' + L("此设备固件不含待办功能（需 R1.5.0 及以上）。", "Firmware does not support Todo.") + '</div>';
     return;
   }
   if (!todoDoc.items.length){
-    box.innerHTML = '<div class="hint">还没有待办：上面输入一句，点「添加」。</div>';
+    box.innerHTML = '<div class="hint">' + L("还没有待办：上面输入一句，点「添加」。", "No todos yet — type an item above and tap Add.") + '</div>';
     return;
   }
   todoDoc.items.forEach(function(t, i){
@@ -4595,7 +4598,7 @@ function todoToggle(i, val){
 function todoDel(i){
   if (!todoDoc) return;
   var t = todoDoc.items[i];
-  if (!confirm("删除第 " + (i + 1) + " 条「" + t + "」？")) return;
+  if (!confirm(L("删除第 " + (i + 1) + " 条「" + t + "」？", 'Delete item #' + (i + 1) + ' "' + t + '"?'))) return;
   todoDoc.items.splice(i, 1);
   todoDoc.done.splice(i, 1);
   todoRenderList();
@@ -4682,7 +4685,7 @@ $("todoClear").addEventListener("click", function(){
   if (!todoDoc) return;
   if (todoOff){ saveState("todomsg", "err", "✗ 设备固件不含待办功能（需 R1.5.0+ 固件）"); return; }
   if (!todoDoc.items.length){ saveState("todomsg", "ok", "✓ 清单已经是空的"); return; }
-  if (!confirm("清空全部 " + todoDoc.items.length + " 条待办？（设备上也会清空）")) return;
+  if (!confirm(L("清空全部 " + todoDoc.items.length + " 条待办？（设备上也会清空）", "Clear all " + todoDoc.items.length + " todos?"))) return;
   todoDoc.items = [];
   todoDoc.done = [];
   todoRenderList();
@@ -4782,7 +4785,7 @@ $("clearBtn").addEventListener("click", function(){
   }).catch(function(){ saveState("clrmsg", "err", "✗ 清理失败，请重试"); });
 });
 $("factory").addEventListener("click", function(){
-  if (!confirm("恢复出厂设置？热点与全部设置会清除。")) return;
+  if (!confirm(L("恢复出厂设置？全部设置、轮播与待办都会清除。", "Factory reset? All settings, carousel frames, and todos will be erased."))) return;
   saveState("facmsg", "busy", "恢复中…");
   devFetch(api("/api/factory"), { method: "POST" }).then(function(r){
     if (!r.ok) throw 0;
@@ -5020,28 +5023,28 @@ function closeBleSheet(){
 function doBleScanConnect(){
   MoInkBLE.connect().then(function(){
     bleRemember(MoInkBLE.id, MoInkBLE.name, null);
-    showToast("蓝牙已连接：" + MoInkBLE.name, "ok");
+    showToast(L("蓝牙已连接：", "BLE connected: ") + MoInkBLE.name, "ok");
     syncAllFromDevice();
     renderBleSheet();
     setTimeout(closeBleSheet, 450);
   }).catch(function(e){
     if (e && e.name === "NotFoundError") return;
-    showToast("连接失败：" + (e && e.message ? e.message : e), "err");
+    showToast(L("连接失败：", "Connect failed: ") + (e && e.message ? e.message : e), "err");
     renderBleSheet();
   });
 }
 
 function doBleQuickReconnect(item){
-  showToast("正在尝试重连 " + item.name + "…", "");
+  showToast(L("正在尝试重连 ", "Reconnecting ") + item.name + "…", "");
   MoInkBLE.reconnectById(item.id).then(function(ok){
     if (ok){
       bleRemember(MoInkBLE.id, MoInkBLE.name, null);
-      showToast("已快速重连：" + MoInkBLE.name, "ok");
+      showToast(L("已快速重连：", "Reconnected: ") + MoInkBLE.name, "ok");
       syncAllFromDevice();
       renderBleSheet();
       setTimeout(closeBleSheet, 400);
     } else {
-      showToast("设备可能已休眠或未授权静默重连，请从列表选择", "");
+      showToast(L("设备可能已休眠或未授权静默重连，请从列表选择", "Please pick device from Bluetooth dialog"), "");
       doBleScanConnect();
     }
   });
@@ -5050,7 +5053,7 @@ function doBleQuickReconnect(item){
 window._onBleState = function(isConn, wasConn){
   if (!isConn){
     bleLiveInfo = null;
-    if (wasConn) showToast("蓝牙连接已断开", "err");
+    if (wasConn) showToast(L("蓝牙连接已断开", "BLE disconnected"), "err");
   }
   renderBleSheet();
 };
@@ -5287,6 +5290,13 @@ function applyI18n(){
   st('label[for="wakeMin"]', "自动唤醒", "Auto Wake");
   var wakeIn = $("wakeMin");
   if (wakeIn && wakeIn.nextSibling && wakeIn.nextSibling.nodeType === 3) wakeIn.nextSibling.nodeValue = en ? " min" : " 分钟";
+  var sleepDet = $("sleepSel") && $("sleepSel").closest("details");
+  if (sleepDet){
+    var shRow = sleepDet.querySelector(".row .hint");
+    if (shRow) shRow.textContent = en ? "0 = disabled (Auto Light Sleep wakes automatically on BLE connect)" : "0 = 关闭（WhoareweInk 采用 Auto Light Sleep，蓝牙连接即自动唤醒）";
+    var shBot = sleepDet.querySelector(":scope > .hint");
+    if (shBot) shBot.textContent = en ? "Smart Light Sleep stays active while BLE is connected and for 60s after disconnect, then drops to 500ms low-power advertising." : "智能轻睡：蓝牙连接中及断开后 60 秒保持全速活跃，空闲后自动切为 500ms 慢速广播并进入 Light Sleep 省电。";
+  }
   st("#saveSleep", "保存休眠设置", "Save Power");
   st('label[for="apSsid"]', "设备名", "Name");
   sp("#apSsid", "留空 = MoInk-XXXX", "Blank = MoInk-XXXX");
@@ -5311,6 +5321,10 @@ function applyI18n(){
   st('label[for="calTod"]', "换日时刻", "Flip Time");
   st('label[for="calLang"]', "日历语言", "Language");
   st('label[for="calStyle"]', "日历样式", "Style");
+  var calRowHints = document.querySelectorAll("#calBox > .row > .hint:not(#calNow):not(#calNext):not(#calSntp)");
+  if (calRowHints[0]) calRowHints[0].textContent = en ? "24-hour local time, default 00:01" : "按手机上的钟点填，默认 00:01";
+  if (calRowHints[1]) calRowHints[1].textContent = en ? "Refreshes immediately when Calendar is enabled" : "日历开着时切换会立刻按新语言重排当前画面";
+  if (calRowHints[2]) calRowHints[2].textContent = en ? "4 vertical styles; refreshes immediately when enabled" : "四套都是竖版；日历开着时切换会立刻按新样式重排当前画面";
   st('#calStyle option[value="0"]', "暖纸（淡黄块 + 无框月格）", "Warm Paper (Yellow block)");
   st('#calStyle option[value="1"]', "红格（大红字 + 表格）", "Red Grid (Bold red date)");
   st('#calStyle option[value="2"]', "翻页牌（黑瓷砖 + 竖列月格）", "Flip Tile (Black card)");
@@ -5379,6 +5393,8 @@ function applyI18n(){
 
   if (typeof updateSteps === "function") updateSteps();
   if (typeof renderBleSheet === "function") renderBleSheet();
+  if (typeof todoRenderList === "function") todoRenderList();
+  if (typeof todoSyncCount === "function") todoSyncCount();
   if (isOffline()){
     if (typeof carRefresh === "function") carRefresh();
     if (typeof calRefresh === "function") calRefresh();
