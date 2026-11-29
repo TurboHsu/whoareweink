@@ -1,5 +1,5 @@
 /*
- * 墨印 · MoInk — 固件主装配（ESP32-S3 BLE WebBluetooth 版）
+ * 墨印 · MoInk — 固件主装配（ESP32-C3 BLE WebBluetooth 版）
  *
  * 控制通道全部走 BLE GATT（NimBLE），无需 SoftAP / WiFi / 内嵌网页。
  */
@@ -326,7 +326,14 @@ static void idle_monitor_task(void *arg)
 
 void app_main(void)
 {
-    ESP_LOGE(TAG, "=== MoInk %s | ESP32-S3 | BLE WebBluetooth ===", MOINK_VERSION);
+#if defined(CONFIG_IDF_TARGET_ESP32C3)
+    const char *chip_name = "ESP32-C3";
+#elif defined(CONFIG_IDF_TARGET_ESP32S3)
+    const char *chip_name = "ESP32-S3";
+#else
+    const char *chip_name = "ESP32";
+#endif
+    ESP_LOGE(TAG, "=== MoInk %s | %s | BLE WebBluetooth ===", MOINK_VERSION, chip_name);
 
     uint32_t wake = power_wakeup_causes();
     bool auto_wake = (wake & (1u << ESP_SLEEP_WAKEUP_TIMER)) != 0;

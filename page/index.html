@@ -1099,7 +1099,7 @@ var BASE = (typeof window.MOINK_BASE === "string" && window.MOINK_BASE) ? window
 function api(p){ return BASE + p; }
 
 /* ==================================================================
-   WebBluetooth GATT 传输层（对接 ESP32-S3 NimBLE ble_svc.c）
+   WebBluetooth GATT 传输层（对接 ESP32-C3 / ESP32-S3 NimBLE ble_svc.c）
    Service: 4d6f496e-6b00-4000-8000-000000000001
    CTRL   : 4d6f496e-6b00-4000-8000-000000000002 (WRITE, NOTIFY)
    DATA   : 4d6f496e-6b00-4000-8000-000000000003 (WRITE_NO_RSP, WRITE, NOTIFY)

@@ -47,7 +47,7 @@ def main():
     print("app     -> %s (%d B)" % (app_out, os.path.getsize(app_out)))
 
     esptool([
-        "--chip", "esp32s3", "merge_bin",
+        "--chip", "esp32c3", "merge_bin",
         "-o", merged,
         "--flash_mode", "dio",
         "--flash_freq", "40m",

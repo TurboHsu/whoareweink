@@ -90,7 +90,7 @@ def main():
         print("hint   : if it hangs at 'Stub running...', unplug/replug USB and retry with --no-stub")
 
     cmd = [sys.executable, "-m", "esptool",
-           "--chip", "esp32s3",
+           "--chip", "esp32c3",
            "--port", port,
            "--baud", str(args.baud)]
     if args.no_stub:
@@ -99,7 +99,7 @@ def main():
 
     r = subprocess.run(cmd)
     if r.returncode == 0:
-        print("done. 首次上电：旧热点 EinkFrame-* 会消失，改连 MoInk-* 热点。")
+        print("done. 首次上电：打开网页连接 BLE 蓝牙设备 MoInk-*。")
     return r.returncode
 
 

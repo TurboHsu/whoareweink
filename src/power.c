@@ -81,16 +81,21 @@ void power_init(void)
     };
     ESP_ERROR_CHECK(adc_oneshot_config_channel(s_adc, EPD_BAT_ADC_CHAN, &c));
 
-    /* 配置 ESP32-S3 Auto Light Sleep + BLE Modem Sleep */
+    /* 配置 Auto Light Sleep + BLE Modem Sleep */
 #if CONFIG_PM_ENABLE
+#if defined(CONFIG_IDF_TARGET_ESP32C3)
+    const int max_mhz = 160;
+#else
+    const int max_mhz = 240;
+#endif
     esp_pm_config_t pm_cfg = {
-        .max_freq_mhz = 240,
+        .max_freq_mhz = max_mhz,
         .min_freq_mhz = 40,
         .light_sleep_enable = true,
     };
     esp_err_t pm_err = esp_pm_configure(&pm_cfg);
-    ESP_LOGI(TAG, "[PM] esp_pm_configure(max=240MHz, min=40MHz, light_sleep=ON) -> %s",
-             esp_err_to_name(pm_err));
+    ESP_LOGI(TAG, "[PM] esp_pm_configure(max=%dMHz, min=40MHz, light_sleep=ON) -> %s",
+             max_mhz, esp_err_to_name(pm_err));
     if (esp_pm_lock_create(ESP_PM_NO_LIGHT_SLEEP, 0, "moink_active", &s_pm_lock) == ESP_OK) {
         esp_pm_lock_acquire(s_pm_lock);
         s_smart_sleeping = false;
