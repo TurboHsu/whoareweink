@@ -1,15 +1,16 @@
 # Name,   Type, SubType, Offset,   Size,     Flags
 # NOTE: must stay plain ASCII without a UTF-8 BOM (PIO's parser aborts on BOM).
 #
-# MoInk R1.2.0 布局（4 MB flash）—— ★ 本版分区表有变（FB-017 第一部分）：
-#   新增 "store" 原始帧存储分区（轮播存储底座），OTA 槽 1.5M -> 1.25M、
-#   web 960K -> 384K，把余量让给 store 1.0625M。
-#   ★★ 分区表只能靠整包线刷改写 —— 升级到本版必须用 FlashKit 线刷（merged.bin
-#   含新分区表），不能从旧版本 OTA；旧设备 OTA 本包 app.bin 后无 store 分区
-#   （store.c 会告警并报 store_slots=0，其余功能不受影响）。
-#   app 体积 R1.2.0 = 968 KB，1.25M 槽位余量约 35%；web 收窄后仍为页面
-#   （143 KB）的 2.7 倍。web 分区尺寸由 ota_web.c 运行时读取、store 由 store.c
-#   读取，切勿在任何代码里硬编码分区尺寸。
+# MoInk R1.2.0 layout (4 MB flash) -- partition table changed (FB-017 part 1):
+#   Added "store" raw frame storage partition (slideshow storage base).
+#   OTA slots 1.5M -> 1.25M, web 960K -> 384K, freeing 1.0625M for store.
+#   Partition table changes require a full flash (merged.bin via FlashKit),
+#   not OTA from older versions. Old devices OTA'd with this app.bin have no
+#   store partition (store.c warns and reports store_slots=0; other features
+#   are unaffected).
+#   App size R1.2.0 = 968 KB (~35% headroom in 1.25M slot); web is still 2.7x
+#   the page size (143 KB). web size is read at runtime by ota_web.c and store
+#   size by store.c; never hardcode partition sizes in code.
 nvs,      data, nvs,     0x9000,   0x4000,
 otadata,  data, ota,     0xd000,   0x2000,
 phy,      data, phy,     0xf000,   0x1000,
