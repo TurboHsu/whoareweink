@@ -4,9 +4,11 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "driver/gpio.h"
 #include "esp_log.h"
 #include "esp_mac.h"
 #include "esp_system.h"
+#include "esp_timer.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/semphr.h"
 #include "freertos/task.h"
@@ -43,6 +45,22 @@ static const char *TAG = "ble_svc";
 /* Max small request/response buffer */
 #define SMALL_RX_MAX    2048
 #define SMALL_TX_MAX    2048
+
+/* Built-in TX/RX activity LED: ESP32-C3 SuperMini onboard blue LED (GPIO8, active-low) */
+#ifndef BLE_LED_GPIO
+#if defined(CONFIG_IDF_TARGET_ESP32C3)
+#define BLE_LED_GPIO        8
+#define BLE_LED_ACTIVE_LOW  1
+#else
+#define BLE_LED_GPIO        -1
+#define BLE_LED_ACTIVE_LOW  0
+#endif
+#endif
+
+#define BLE_LED_ON_LEVEL    (BLE_LED_ACTIVE_LOW ? 0 : 1)
+#define BLE_LED_OFF_LEVEL   (BLE_LED_ACTIVE_LOW ? 1 : 0)
+#define BLE_LED_ON_US       (30 * 1000)
+#define BLE_LED_OFF_US      (40 * 1000)
 
 /*
  * 128-bit UUIDs (little-endian for BLE_UUID128_INIT):
@@ -121,6 +139,117 @@ static SemaphoreHandle_t s_work_sem = NULL;
 static volatile work_kind_t s_work_kind = WORK_NONE;
 static volatile int s_car_frame_idx = -1;
 
+/* ---------------- TX/RX Activity LED ---------------- */
+
+#if BLE_LED_GPIO >= 0
+typedef enum {
+    LED_IDLE = 0,
+    LED_ON,
+    LED_COOLDOWN,
+} led_state_t;
+
+static portMUX_TYPE s_led_mux = portMUX_INITIALIZER_UNLOCKED;
+static esp_timer_handle_t s_led_tmr = NULL;
+static led_state_t s_led_state = LED_IDLE;
+static bool s_led_pending = false;
+
+static void led_timer_cb(void *arg)
+{
+    (void)arg;
+    int level = -1;
+    uint64_t next_us = 0;
+
+    taskENTER_CRITICAL(&s_led_mux);
+    if (s_led_state == LED_ON) {
+        s_led_state = LED_COOLDOWN;
+        level = BLE_LED_OFF_LEVEL;
+        next_us = BLE_LED_OFF_US;
+    } else if (s_led_state == LED_COOLDOWN) {
+        if (s_led_pending) {
+            s_led_pending = false;
+            s_led_state = LED_ON;
+            level = BLE_LED_ON_LEVEL;
+            next_us = BLE_LED_ON_US;
+        } else {
+            s_led_state = LED_IDLE;
+        }
+    }
+    taskEXIT_CRITICAL(&s_led_mux);
+
+    if (level >= 0) {
+        gpio_set_level(BLE_LED_GPIO, level);
+    }
+    if (next_us > 0 && s_led_tmr) {
+        esp_timer_start_once(s_led_tmr, next_us);
+    }
+}
+
+static void ble_led_init(void)
+{
+    gpio_set_level(BLE_LED_GPIO, BLE_LED_OFF_LEVEL);
+    gpio_config_t io = {
+        .pin_bit_mask = 1ULL << BLE_LED_GPIO,
+        .mode = GPIO_MODE_OUTPUT,
+        .pull_up_en = GPIO_PULLUP_DISABLE,
+        .pull_down_en = GPIO_PULLDOWN_DISABLE,
+        .intr_type = GPIO_INTR_DISABLE,
+    };
+    gpio_config(&io);
+    gpio_set_level(BLE_LED_GPIO, BLE_LED_OFF_LEVEL);
+
+    if (!s_led_tmr) {
+        const esp_timer_create_args_t ta = {
+            .callback = led_timer_cb,
+            .name = "ble_led",
+        };
+        if (esp_timer_create(&ta, &s_led_tmr) != ESP_OK) {
+            ESP_LOGW(TAG, "ble_led timer create failed");
+            s_led_tmr = NULL;
+        }
+    }
+}
+
+static void ble_led_pulse(void)
+{
+    if (!s_led_tmr) return;
+
+    bool start = false;
+    taskENTER_CRITICAL(&s_led_mux);
+    if (s_led_state == LED_IDLE) {
+        s_led_state = LED_ON;
+        s_led_pending = false;
+        start = true;
+    } else {
+        s_led_pending = true;
+    }
+    taskEXIT_CRITICAL(&s_led_mux);
+
+    if (start) {
+        gpio_set_level(BLE_LED_GPIO, BLE_LED_ON_LEVEL);
+        esp_timer_start_once(s_led_tmr, BLE_LED_ON_US);
+    }
+}
+
+static void ble_led_off(void)
+{
+    if (s_led_tmr) {
+        esp_timer_stop(s_led_tmr);
+    }
+    taskENTER_CRITICAL(&s_led_mux);
+    s_led_state = LED_IDLE;
+    s_led_pending = false;
+    taskEXIT_CRITICAL(&s_led_mux);
+    if (s_led_tmr) {
+        esp_timer_stop(s_led_tmr);
+    }
+    gpio_set_level(BLE_LED_GPIO, BLE_LED_OFF_LEVEL);
+}
+#else
+static inline void ble_led_init(void) {}
+static inline void ble_led_pulse(void) {}
+static inline void ble_led_off(void) {}
+#endif
+
 /* ---------------- Helpers ---------------- */
 
 static uint32_t get_u32_le(const uint8_t *p)
@@ -178,7 +307,10 @@ static int notify_send(uint16_t val_handle, const uint8_t *data, size_t len)
             continue;
         }
         int rc = ble_gatts_notify_custom(ch, val_handle, om);
-        if (rc == 0) return 0;
+        if (rc == 0) {
+            ble_led_pulse();
+            return 0;
+        }
         if (rc == BLE_HS_ENOMEM || rc == BLE_HS_EBUSY) {
             vTaskDelay(pdMS_TO_TICKS(10));
             continue;
@@ -641,8 +773,10 @@ static int gatt_chr_access(uint16_t conn_handle, uint16_t attr_handle,
     }
 
     if (attr_handle == s_ctrl_val_handle) {
+        ble_led_pulse();
         handle_ctrl_write(flat, copied);
     } else if (attr_handle == s_data_val_handle) {
+        ble_led_pulse();
         handle_body_bytes(flat, copied);
     }
     return 0;
@@ -836,6 +970,7 @@ void ble_svc_init(void)
 {
     if (s_started) return;
 
+    ble_led_init();
     build_dev_name();
 
     s_work_sem = xSemaphoreCreateBinary();
@@ -894,6 +1029,7 @@ void ble_svc_stop(void)
     }
     nimble_port_stop();
     nimble_port_deinit();
+    ble_led_off();
 }
 
 int ble_svc_client_count(void)
