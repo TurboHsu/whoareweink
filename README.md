@@ -2,7 +2,7 @@
 
 > 🌐 **在线控制网页（WebBluetooth / PWA）**：**[https://whoareweink.0v0.rs/](https://whoareweink.0v0.rs/)**
 >
-> 🧩 **3D 打印外壳（OpenSCAD）**：**[TurboHsu/OpenSCAD-Models · huawei_eink](https://github.com/TurboHsu/OpenSCAD-Models/tree/master/huawei_eink)**
+> 🧩 **3D 打印外壳**：**[TurboHsu/3DModels](https://github.com/TurboHsu/3DModels)**（[桌面底座版 `huawei_eink`](https://github.com/TurboHsu/3DModels/tree/master/huawei_eink) / [磁吸顶针版 `huawei_eink_pogo`](https://github.com/TurboHsu/3DModels/tree/master/huawei_eink_pogo)）
 >
 > 基于 **[mccding/huaweimoink](https://github.com/mccding/huaweimoink)**（原项目源自 [atunverse/moink](https://github.com/atunverse/moink)）深度改造的 **ESP32-C3 + WebBluetooth** 四色电子墨水屏（768×552 黑/白/黄/红）电子拍立得 / 桌面相框 / 待办挂件。
 
@@ -37,8 +37,9 @@
 | `BUSY` | `10` | 墨水屏忙信号 |
 | 电池 ADC | `0` | `ADC1_CH0`（470k:100k 分压，可选） |
 | 唤醒键 | `5` | 已禁用（本版采用 Auto Light Sleep + BLE 自动唤醒，无需外置按键） |
+| 通信指示灯 | `8` | ESP32-C3 SuperMini 板载蓝灯（低电平有效），BLE TX/RX 通信时闪烁 |
 
-配套 **3D 打印外壳**（OpenSCAD 源码与模型）：[https://github.com/TurboHsu/OpenSCAD-Models/tree/master/huawei_eink](https://github.com/TurboHsu/OpenSCAD-Models/tree/master/huawei_eink)
+配套 **3D 打印外壳**（参数化 3D 模型源码）：[TurboHsu/3DModels](https://github.com/TurboHsu/3DModels)（[桌面底座版 `huawei_eink`](https://github.com/TurboHsu/3DModels/tree/master/huawei_eink) · [磁吸顶针版 `huawei_eink_pogo`](https://github.com/TurboHsu/3DModels/tree/master/huawei_eink_pogo)）
 
 ---
 
